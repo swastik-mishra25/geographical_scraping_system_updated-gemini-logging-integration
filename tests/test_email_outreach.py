@@ -1065,7 +1065,7 @@ class TestAutomationFollowupsAndAPISecurity(unittest.TestCase):
         # Authenticated session can open built /cde React workbench
         with tempfile.TemporaryDirectory() as td:
             temp_db = os.path.join(td, "mount_auth.db")
-            with patch.dict(os.environ, {"DATABASE_PATH": temp_db}):
+            with patch.dict(os.environ, {"DATABASE_PATH": temp_db, "AUTH_PROVIDER": "local"}):
                 su = client.post(
                     "/api/auth/signup",
                     json={

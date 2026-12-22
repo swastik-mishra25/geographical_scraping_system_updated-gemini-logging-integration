@@ -88,10 +88,22 @@
   const initialMode = detectInitialMode();
   window.switchAuthMode(initialMode);
 
-  if (initialMode === "reset" && params.get("token")) {
+  const hashParams = new URLSearchParams((window.location.hash || "").replace(/^#/, ""));
+  const resetTokFromUrl = params.get("token") || params.get("token_hash") || hashParams.get("access_token") || "";
+  if (initialMode === "reset" && resetTokFromUrl) {
     const tokIn = document.getElementById("resetToken");
-    if (tokIn) tokIn.value = params.get("token");
+    if (tokIn) tokIn.value = resetTokFromUrl;
   }
+
+  // Surface clear setup hint when Supabase Auth is enabled without credentials
+  fetch("/api/auth/config")
+    .then(r => (r.ok ? r.json() : null))
+    .then(cfg => {
+      if (cfg && cfg.auth_provider === "supabase" && !cfg.supabase_configured) {
+        showAlert("Supabase Auth is enabled (AUTH_PROVIDER=supabase), but SUPABASE_URL and SUPABASE_ANON_KEY are not yet configured in .env.", "info");
+      }
+    })
+    .catch(() => undefined);
 
   // If already logged in (and on login/signup), redirect straight to destination
   if (initialMode === "login" || initialMode === "signup") {
@@ -219,8 +231,12 @@
   // Verify email handler
   const btnVerify = document.getElementById("btnVerifyNow");
   async function runEmailVerify() {
-    const tok = (params.get("token") || "").trim();
+    const tok = (params.get("token_hash") || params.get("token") || hashParams.get("access_token") || "").trim();
     if (!tok) {
+      if (hashParams.get("access_token") || params.get("type") === "signup") {
+        showAlert("Email verification link processed! You can now log in.", "success");
+        return;
+      }
       showAlert("No verification token found in URL.", "error");
       return;
     }
@@ -232,7 +248,7 @@
     }
   }
   if (btnVerify) btnVerify.addEventListener("click", runEmailVerify);
-  if (initialMode === "verify" && params.get("token")) {
+  if (initialMode === "verify" && (params.get("token") || params.get("token_hash") || hashParams.get("access_token"))) {
     runEmailVerify();
   }
 })();

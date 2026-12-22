@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from app.config import DATABASE_PATH
+from app.logging_config import tenant_id_var, user_id_var
 from app.services.auth import (
     SESSION_COOKIE_NAME,
     AuthError,
@@ -26,6 +27,22 @@ from app.services.auth import (
     revoke_session,
     update_user_profile,
     verify_email_token,
+)
+from app.services.supabase_auth import (
+    REFRESH_COOKIE_NAME,
+    get_auth_provider,
+    is_supabase_auth_configured,
+    supabase_change_password,
+    supabase_forgot_password,
+    supabase_get_user_from_token,
+    supabase_login,
+    supabase_logout,
+    supabase_refresh_session,
+    supabase_resend_verification,
+    supabase_reset_password,
+    supabase_signup,
+    supabase_update_profile,
+    supabase_verify_email,
 )
 
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
@@ -64,13 +81,19 @@ class ForgotPasswordRequest(BaseModel):
 
 
 class ResetPasswordRequest(BaseModel):
-    token: str = Field(..., min_length=1, max_length=256)
+    token: str = Field(..., min_length=1, max_length=2048)
     new_password: str = Field(..., min_length=1, max_length=128)
     confirm_password: str = Field(..., min_length=1, max_length=128)
+    email: str = Field(default="", max_length=254)
 
 
 class VerifyEmailRequest(BaseModel):
-    token: str = Field(..., min_length=1, max_length=256)
+    token: str = Field(..., min_length=1, max_length=2048)
+    email: str = Field(default="", max_length=254)
+
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str = Field(default="", max_length=2048)
 
 
 # =========================================================================
@@ -130,8 +153,24 @@ def _set_session_cookie(response: Response, token: str, max_age_seconds: int) ->
     )
 
 
+def _set_refresh_cookie(response: Response, refresh_token: str, max_age_seconds: int) -> None:
+    if not refresh_token:
+        return
+    cfg = get_auth_config()
+    response.set_cookie(
+        key=REFRESH_COOKIE_NAME,
+        value=refresh_token,
+        max_age=max(max_age_seconds, cfg["remember_ttl_days"] * 86400),
+        httponly=True,
+        samesite=cfg["cookie_samesite"] if cfg["cookie_samesite"] in {"lax", "strict", "none"} else "lax",
+        secure=bool(cfg["cookie_secure"]),
+        path="/api/auth",
+    )
+
+
 def _clear_session_cookie(response: Response) -> None:
     response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+    response.delete_cookie(key=REFRESH_COOKIE_NAME, path="/api/auth")
 
 
 def _auth_error_to_http(exc: AuthError) -> HTTPException:
@@ -148,11 +187,20 @@ def _db_path() -> str:
 # FastAPI Dependencies
 # =========================================================================
 
+def _resolve_token_user(token: str) -> Optional[tuple[dict[str, Any], dict[str, Any]]]:
+    if get_auth_provider() == "supabase":
+        return supabase_get_user_from_token(token, db_path=_db_path())
+    return get_session_and_user(token, db_path=_db_path())
+
+
 def get_optional_user(request: Request) -> Optional[dict[str, Any]]:
     token, _source = extract_session_token(request)
     if not token:
         return None
-    resolved = get_session_and_user(token, db_path=_db_path())
+    try:
+        resolved = _resolve_token_user(token)
+    except AuthError:
+        return None
     if not resolved:
         return None
     user, session_meta = resolved
@@ -169,7 +217,10 @@ def get_current_user(request: Request) -> dict[str, Any]:
         )
     if source == "cookie":
         _check_csrf_origin(request)
-    resolved = get_session_and_user(token, db_path=_db_path())
+    try:
+        resolved = _resolve_token_user(token)
+    except AuthError as exc:
+        raise _auth_error_to_http(exc) from exc
     if not resolved:
         raise HTTPException(
             status_code=401,
@@ -178,6 +229,10 @@ def get_current_user(request: Request) -> dict[str, Any]:
     user, session_meta = resolved
     request.state.user = user
     request.state.session = session_meta
+    uid = str(user.get("user_id") or "-")
+    tid = str(user.get("tenant_id") or uid or "-")
+    user_id_var.set(uid)
+    tenant_id_var.set(tid)
     return {**user, "_session": session_meta}
 
 
@@ -239,8 +294,23 @@ def build_auth_router() -> APIRouter:
     @router.get("/config")
     def auth_config():
         cfg = get_auth_config()
+        provider = get_auth_provider()
+        if provider == "supabase":
+            sb_ready = is_supabase_auth_configured()
+            return {
+                "auth_provider": "supabase",
+                "supabase_configured": sb_ready,
+                "password_min_length": cfg["password_min_length"],
+                "session_ttl_hours": cfg["session_ttl_hours"],
+                "remember_ttl_days": cfg["remember_ttl_days"],
+                "email_verification_required": cfg["require_email_verification"],
+                "email_verification_configured": sb_ready,
+                "password_reset_email_configured": sb_ready,
+            }
         smtp_ready = is_auth_email_configured()
         return {
+            "auth_provider": "local",
+            "supabase_configured": is_supabase_auth_configured(),
             "password_min_length": cfg["password_min_length"],
             "session_ttl_hours": cfg["session_ttl_hours"],
             "remember_ttl_days": cfg["remember_ttl_days"],
@@ -251,6 +321,36 @@ def build_auth_router() -> APIRouter:
 
     @router.post("/signup", status_code=201)
     def signup(payload: SignupRequest, request: Request, response: Response):
+        if get_auth_provider() == "supabase":
+            try:
+                result = supabase_signup(
+                    full_name=payload.full_name,
+                    email=payload.email,
+                    password=payload.password,
+                    confirm_password=payload.confirm_password,
+                    terms_accepted=payload.terms_accepted,
+                    db_path=_db_path(),
+                )
+            except AuthError as exc:
+                raise _auth_error_to_http(exc) from exc
+            user = result["user"]
+            session = result.get("session")
+            if session:
+                _set_session_cookie(response, session["access_token"], session["max_age_seconds"])
+                _set_refresh_cookie(response, session.get("refresh_token", ""), session["max_age_seconds"])
+            out: dict[str, Any] = {
+                "message": "Account created successfully." if session else "Account created. Please check your email to confirm your account.",
+                "auth_provider": "supabase",
+                "email_verification": result["email_verification"],
+                **_build_me_payload(user),
+            }
+            if session:
+                out["access_token"] = session["access_token"]
+                out["refresh_token"] = session.get("refresh_token", "")
+                out["token_type"] = session["token_type"]
+                out["expires_at"] = session["expires_at"]
+            return out
+
         try:
             result = register_user(
                 full_name=payload.full_name,
@@ -278,8 +378,9 @@ def build_auth_router() -> APIRouter:
             )
             _set_session_cookie(response, session["access_token"], session["max_age_seconds"])
 
-        out: dict[str, Any] = {
+        out = {
             "message": "Account created successfully.",
+            "auth_provider": "local",
             "email_verification": result["email_verification"],
             **_build_me_payload(user),
         }
@@ -292,6 +393,29 @@ def build_auth_router() -> APIRouter:
 
     @router.post("/login")
     def login(payload: LoginRequest, request: Request, response: Response):
+        if get_auth_provider() == "supabase":
+            try:
+                user, session = supabase_login(
+                    email=payload.email,
+                    password=payload.password,
+                    remember_me=payload.remember_me,
+                    db_path=_db_path(),
+                )
+            except AuthError as exc:
+                raise _auth_error_to_http(exc) from exc
+            _set_session_cookie(response, session["access_token"], session["max_age_seconds"])
+            _set_refresh_cookie(response, session.get("refresh_token", ""), session["max_age_seconds"])
+            return {
+                "message": "Logged in successfully.",
+                "auth_provider": "supabase",
+                "access_token": session["access_token"],
+                "refresh_token": session.get("refresh_token", ""),
+                "token_type": session["token_type"],
+                "expires_at": session["expires_at"],
+                "remember_me": session["remember_me"],
+                **_build_me_payload(user),
+            }
+
         try:
             user, session = authenticate_user(
                 email=payload.email,
@@ -307,6 +431,7 @@ def build_auth_router() -> APIRouter:
         _set_session_cookie(response, session["access_token"], session["max_age_seconds"])
         return {
             "message": "Logged in successfully.",
+            "auth_provider": "local",
             "access_token": session["access_token"],
             "token_type": session["token_type"],
             "expires_at": session["expires_at"],
@@ -315,10 +440,34 @@ def build_auth_router() -> APIRouter:
             **_build_me_payload(user),
         }
 
+    @router.post("/refresh")
+    def refresh_session(payload: RefreshTokenRequest, request: Request, response: Response):
+        if get_auth_provider() != "supabase":
+            raise HTTPException(status_code=400, detail="Token refresh endpoint is only used when AUTH_PROVIDER=supabase.")
+        rt = (payload.refresh_token or request.cookies.get(REFRESH_COOKIE_NAME) or "").strip()
+        try:
+            user, session = supabase_refresh_session(rt, db_path=_db_path())
+        except AuthError as exc:
+            raise _auth_error_to_http(exc) from exc
+        _set_session_cookie(response, session["access_token"], session["max_age_seconds"])
+        _set_refresh_cookie(response, session.get("refresh_token", ""), session["max_age_seconds"])
+        return {
+            "message": "Session refreshed.",
+            "auth_provider": "supabase",
+            "access_token": session["access_token"],
+            "refresh_token": session.get("refresh_token", ""),
+            "token_type": session["token_type"],
+            "expires_at": session["expires_at"],
+            **_build_me_payload(user),
+        }
+
     @router.post("/logout")
     def logout(request: Request, response: Response):
         token, _source = extract_session_token(request)
-        revoked = revoke_session(token, db_path=_db_path()) if token else False
+        if get_auth_provider() == "supabase":
+            revoked = supabase_logout(token) if token else False
+        else:
+            revoked = revoke_session(token, db_path=_db_path()) if token else False
         _clear_session_cookie(response)
         return {"success": True, "session_revoked": revoked, "message": "Logged out successfully."}
 
@@ -329,15 +478,28 @@ def build_auth_router() -> APIRouter:
     @router.put("/me")
     def update_me(payload: ProfileUpdateRequest, current_user: dict[str, Any] = Depends(get_current_user)):
         try:
-            updated = update_user_profile(current_user["user_id"], full_name=payload.full_name, db_path=_db_path())
+            if get_auth_provider() == "supabase":
+                tok = (current_user.get("_session") or {}).get("access_token", "")
+                updated = supabase_update_profile(tok, current_user["user_id"], full_name=payload.full_name, db_path=_db_path())
+            else:
+                updated = update_user_profile(current_user["user_id"], full_name=payload.full_name, db_path=_db_path())
         except AuthError as exc:
             raise _auth_error_to_http(exc) from exc
         return {"message": "Profile updated.", **_build_me_payload(updated)}
 
     @router.post("/change-password")
     def change_password_route(payload: ChangePasswordRequest, current_user: dict[str, Any] = Depends(get_current_user)):
-        sess_id = (current_user.get("_session") or {}).get("session_id", "")
         try:
+            if get_auth_provider() == "supabase":
+                tok = (current_user.get("_session") or {}).get("access_token", "")
+                return supabase_change_password(
+                    tok,
+                    email=current_user["email"],
+                    current_password=payload.current_password,
+                    new_password=payload.new_password,
+                    confirm_password=payload.confirm_password,
+                )
+            sess_id = (current_user.get("_session") or {}).get("session_id", "")
             return change_user_password(
                 current_user["user_id"],
                 current_password=payload.current_password,
@@ -360,6 +522,8 @@ def build_auth_router() -> APIRouter:
     @router.post("/forgot-password")
     def forgot_password(payload: ForgotPasswordRequest, request: Request):
         try:
+            if get_auth_provider() == "supabase":
+                return supabase_forgot_password(payload.email)
             return request_password_reset(payload.email, ip_address=_client_ip(request), db_path=_db_path())
         except AuthError as exc:
             raise _auth_error_to_http(exc) from exc
@@ -367,6 +531,13 @@ def build_auth_router() -> APIRouter:
     @router.post("/reset-password")
     def reset_password(payload: ResetPasswordRequest):
         try:
+            if get_auth_provider() == "supabase":
+                return supabase_reset_password(
+                    token=payload.token,
+                    new_password=payload.new_password,
+                    confirm_password=payload.confirm_password,
+                    email=payload.email,
+                )
             return confirm_password_reset(
                 token=payload.token,
                 new_password=payload.new_password,
@@ -379,6 +550,8 @@ def build_auth_router() -> APIRouter:
     @router.post("/verify-email")
     def verify_email(payload: VerifyEmailRequest):
         try:
+            if get_auth_provider() == "supabase":
+                return supabase_verify_email(token=payload.token, email=payload.email)
             return verify_email_token(payload.token, db_path=_db_path())
         except AuthError as exc:
             raise _auth_error_to_http(exc) from exc
@@ -386,6 +559,8 @@ def build_auth_router() -> APIRouter:
     @router.post("/resend-verification")
     def resend_verification(current_user: dict[str, Any] = Depends(get_current_user)):
         try:
+            if get_auth_provider() == "supabase":
+                return supabase_resend_verification(current_user["email"])
             return resend_verification_email(current_user["user_id"], db_path=_db_path())
         except AuthError as exc:
             raise _auth_error_to_http(exc) from exc

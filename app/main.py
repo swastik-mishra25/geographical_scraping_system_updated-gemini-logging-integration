@@ -21,7 +21,8 @@ warnings.filterwarnings(
 )
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -51,6 +52,8 @@ from app.logging_config import (
     get_recent_execution_logs,
     log_execution,
     request_id_var,
+    tenant_id_var,
+    user_id_var,
 )
 from app.models import (
     CRMDestinationCreate,
@@ -102,7 +105,18 @@ from app.email_outreach.email_queue import recover_stale_in_flight_messages
 from app.email_outreach.email_service import get_email_service
 
 
+from app.services.legal_pages import render_legal_page
+from app.services.observability import init_sentry, setup_metrics
+from app.services.security import (
+    PayloadSizeLimitMiddleware,
+    ProxyAwareRateLimitMiddleware,
+    RequestTimeoutMiddleware,
+    SecurityHeadersMiddleware,
+    get_cors_origins,
+)
+
 configure_execution_logging()
+init_sentry()
 api_logger = logging.getLogger("dakini.api")
 
 # Wire Stage 2 subscription provisioning & account enrichment into Stage 1 auth hooks
@@ -124,6 +138,8 @@ class ExecutionLoggingMiddleware:
         headers_in = {k.decode("latin1").lower(): v.decode("latin1") for k, v in scope.get("headers", [])}
         req_id = (headers_in.get("x-request-id") or "").strip()[:36] or uuid.uuid4().hex[:12]
         token = request_id_var.set(req_id)
+        uid_tok = user_id_var.set("-")
+        tid_tok = tenant_id_var.set("-")
 
         method = scope.get("method", "GET")
         path = scope.get("path", "")
@@ -156,6 +172,12 @@ class ExecutionLoggingMiddleware:
             raise
         else:
             if not is_noisy_static and path != "/api/logs/recent":
+                state_user = (scope.get("state") or {}).get("user") if isinstance(scope.get("state"), dict) else None
+                if isinstance(state_user, dict):
+                    s_uid = str(state_user.get("user_id") or "-")
+                    s_tid = str(state_user.get("tenant_id") or s_uid or "-")
+                    user_id_var.set(s_uid)
+                    tenant_id_var.set(s_tid)
                 duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
                 code = status_holder["code"]
                 lvl = logging.ERROR if code >= 500 else (logging.WARNING if code >= 400 else logging.INFO)
@@ -171,6 +193,8 @@ class ExecutionLoggingMiddleware:
                 )
         finally:
             request_id_var.reset(token)
+            user_id_var.reset(uid_tok)
+            tenant_id_var.reset(tid_tok)
 
 
 class GracefulCancellationMiddleware:
@@ -217,8 +241,22 @@ app = FastAPI(
     lifespan=_app_lifespan,
 )
 
-app.add_middleware(ExecutionLoggingMiddleware)
+# Middleware order (Starlette runs last-added outermost):
+# SecurityHeaders -> CORS -> Prometheus -> ExecutionLogging -> RequestTimeout -> PayloadCap (413) -> RateLimit (429) -> GracefulCancel -> App
 app.add_middleware(GracefulCancellationMiddleware)
+app.add_middleware(ProxyAwareRateLimitMiddleware)
+app.add_middleware(PayloadSizeLimitMiddleware)
+app.add_middleware(RequestTimeoutMiddleware)
+app.add_middleware(ExecutionLoggingMiddleware)
+setup_metrics(app)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=get_cors_origins(),
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+app.add_middleware(SecurityHeadersMiddleware)
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -399,6 +437,31 @@ def api_limits_docs_page():
             "Expires": "0",
         },
     )
+
+
+@app.get("/privacy", include_in_schema=False)
+def privacy_policy_page():
+    return HTMLResponse(render_legal_page("privacy"))
+
+
+@app.get("/terms", include_in_schema=False)
+def terms_of_service_page():
+    return HTMLResponse(render_legal_page("terms"))
+
+
+@app.get("/refund", include_in_schema=False)
+def refund_policy_page():
+    return HTMLResponse(render_legal_page("refund"))
+
+
+@app.get("/cookies", include_in_schema=False)
+def cookie_policy_page():
+    return HTMLResponse(render_legal_page("cookies"))
+
+
+@app.get("/acceptable-use", include_in_schema=False)
+def acceptable_use_policy_page():
+    return HTMLResponse(render_legal_page("acceptable-use"))
 
 
 @app.get("/api/docs/api-limits.md", include_in_schema=False)
@@ -1035,16 +1098,21 @@ def get_phone_coverage_stats(current_user: dict[str, Any] = Depends(get_current_
 # CRM Integration REST Endpoints (Authenticated & Tenant-Isolated)
 # =========================================================================
 
+def _active_db_path() -> str:
+    return os.getenv("DATABASE_PATH", DATABASE_PATH) or DATABASE_PATH
+
+
 @app.post("/api/crm/destinations")
 def create_destination(payload: CRMDestinationCreate, current_user: dict[str, Any] = Depends(get_current_user)):
     """Register a new customer CRM endpoint scoped to the authenticated user."""
     uid = str(current_user["user_id"])
+    db_p = _active_db_path()
     try:
-        check_feature_access(uid, "crm_sync_enabled", db_path=os.getenv("DATABASE_PATH", DATABASE_PATH) or DATABASE_PATH)
+        check_feature_access(uid, "crm_sync_enabled", db_path=db_p)
     except QuotaError as exc:
         raise quota_error_to_http(exc) from exc
     if payload.destination_id:
-        existing = get_crm_destination(payload.destination_id)
+        existing = get_crm_destination(payload.destination_id, db_path=db_p)
         if existing and (existing.get("tenant_id") or "default") != uid:
             raise HTTPException(status_code=404, detail="Destination not found.")
     dest = save_crm_destination(
@@ -1060,6 +1128,7 @@ def create_destination(payload: CRMDestinationCreate, current_user: dict[str, An
         is_active=payload.is_active,
         tenant_id=uid,
         owner_user_id=uid,
+        db_path=db_p,
     )
     return dest
 
@@ -1071,13 +1140,13 @@ def get_destinations(
     current_user: dict[str, Any] = Depends(get_current_user),
 ):
     """List CRM destinations belonging to the authenticated user."""
-    return list_crm_destinations(city=city, active_only=active_only, tenant_id=str(current_user["user_id"]))
+    return list_crm_destinations(city=city, active_only=active_only, tenant_id=str(current_user["user_id"]), db_path=_active_db_path())
 
 
 @app.get("/api/crm/destinations/{destination_id}")
 def get_destination_by_id(destination_id: str, current_user: dict[str, Any] = Depends(get_current_user)):
     """Retrieve details of a registered CRM destination owned by the authenticated user."""
-    dest = get_crm_destination(destination_id, tenant_id=str(current_user["user_id"]))
+    dest = get_crm_destination(destination_id, tenant_id=str(current_user["user_id"]), db_path=_active_db_path())
     if not dest:
         raise HTTPException(status_code=404, detail=f"Destination '{destination_id}' not found.")
     return dest
@@ -1090,11 +1159,12 @@ def update_destination(
     current_user: dict[str, Any] = Depends(get_current_user),
 ):
     """Update settings or credentials for a registered CRM destination owned by the user."""
-    dest = get_crm_destination(destination_id, tenant_id=str(current_user["user_id"]))
+    db_p = _active_db_path()
+    dest = get_crm_destination(destination_id, tenant_id=str(current_user["user_id"]), db_path=db_p)
     if not dest:
         raise HTTPException(status_code=404, detail=f"Destination '{destination_id}' not found.")
     updates = {k: v for k, v in payload.model_dump().items() if v is not None}
-    updated = update_crm_destination(destination_id, updates)
+    updated = update_crm_destination(destination_id, updates, db_path=db_p)
     if not updated:
         raise HTTPException(status_code=404, detail=f"Destination '{destination_id}' not found.")
     return updated
@@ -1103,10 +1173,11 @@ def update_destination(
 @app.delete("/api/crm/destinations/{destination_id}")
 def delete_destination(destination_id: str, current_user: dict[str, Any] = Depends(get_current_user)):
     """Remove a customer CRM destination owned by the authenticated user."""
-    dest = get_crm_destination(destination_id, tenant_id=str(current_user["user_id"]))
+    db_p = _active_db_path()
+    dest = get_crm_destination(destination_id, tenant_id=str(current_user["user_id"]), db_path=db_p)
     if not dest:
         raise HTTPException(status_code=404, detail=f"Destination '{destination_id}' not found.")
-    deleted = delete_crm_destination(destination_id)
+    deleted = delete_crm_destination(destination_id, db_path=db_p)
     return {"success": deleted, "destination_id": destination_id}
 
 
@@ -1114,15 +1185,16 @@ def delete_destination(destination_id: str, current_user: dict[str, Any] = Depen
 def export_leads_to_crm(request: CRMExportRequest, current_user: dict[str, Any] = Depends(get_current_user)):
     """Export user's own leads to a specified destination ID or dynamic endpoint."""
     uid = str(current_user["user_id"])
+    db_p = _active_db_path()
     try:
-        check_feature_access(uid, "crm_sync_enabled", db_path=os.getenv("DATABASE_PATH", DATABASE_PATH) or DATABASE_PATH)
+        check_feature_access(uid, "crm_sync_enabled", db_path=db_p)
     except QuotaError as exc:
         raise quota_error_to_http(exc) from exc
     scoped_leads = request.leads if request.leads is not None else _fetch_user_companies_for_export(
         uid, city=request.city, phone_only=request.phone_only
     )[: max(1, int(request.limit or 100))]
     if request.destination_id:
-        dest = get_crm_destination(request.destination_id, tenant_id=uid)
+        dest = get_crm_destination(request.destination_id, tenant_id=uid, db_path=db_p)
         if not dest:
             raise HTTPException(status_code=404, detail=f"Destination '{request.destination_id}' not found.")
         return export_leads_to_destination(
@@ -1133,6 +1205,7 @@ def export_leads_to_crm(request: CRMExportRequest, current_user: dict[str, Any] 
             phone_only=request.phone_only,
             category=request.category,
             trigger_type="api_export",
+            db_path=db_p,
         )
     elif request.target_url:
         return export_leads_dynamic(
@@ -1147,6 +1220,7 @@ def export_leads_to_crm(request: CRMExportRequest, current_user: dict[str, Any] 
             phone_only=request.phone_only,
             category=request.category,
             trigger_type="api_dynamic",
+            db_path=db_p,
         )
     elif request.city:
         return export_city_leads_to_all_destinations(
@@ -1156,6 +1230,8 @@ def export_leads_to_crm(request: CRMExportRequest, current_user: dict[str, Any] 
             phone_only=request.phone_only,
             category=request.category,
             trigger_type="api_broadcast",
+            tenant_id=uid,
+            db_path=db_p,
         )
     else:
         raise HTTPException(
@@ -1197,6 +1273,7 @@ def get_crm_logs(
         city=city or None,
         limit=int_limit,
         tenant_id=str(current_user["user_id"]),
+        db_path=_active_db_path(),
     )
 
 

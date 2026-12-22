@@ -1,0 +1,79 @@
+name: Dakini AI CI
+
+on:
+  push:
+    branches: [main, master, "gemini-logging-integration"]
+  pull_request:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    env:
+      AUTH_PROVIDER: local
+      USE_SUPABASE: "false"
+      PAYMENT_PROVIDER: none
+      GEMINI_API_KEY: ""
+      CDE_LLM_PROVIDER: none
+      EMAIL_LLM_PROVIDER: none
+      AUTH_COOKIE_SECURE: "false"
+      LOG_FORMAT: json
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build CDE React frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Syntax check Python and static JS
+        run: |
+          python -m compileall -q app scripts
+          for f in app/static/*.js; do node --check "$f"; done
+
+      - name: Run full offline pytest suite with coverage
+        run: |
+          pytest \
+            --cov=app \
+            --cov-report=term-missing \
+            --cov-report=xml \
+            tests/test_api.py \
+            tests/test_auth.py \
+            tests/test_supabase_auth.py \
+            tests/test_subscriptions_usage.py \
+            tests/test_saas_integration.py \
+            tests/test_security_and_legal.py \
+            tests/test_payments_and_invoices.py \
+            tests/test_observability.py \
+            tests/test_l1_fixes_and_features.py \
+            tests/test_webhook_batch_pipeline.py \
+            tests/test_crm_service.py \
+            tests/test_env_config.py \
+            tests/test_post_scrape_cde_flow.py \
+            tests/test_email_outreach.py \
+            tests/test_ai_extraction.py \
+            tests/test_client_discovery.py \
+            tests/test_cde_integration.py \
+            tests/test_execution_logging.py \
+            tests/cde/ \
+            -v

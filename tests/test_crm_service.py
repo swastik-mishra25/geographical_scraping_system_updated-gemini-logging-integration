@@ -32,7 +32,7 @@ from app.services.crm_service import (
     export_leads_to_destination,
     format_leads_payload,
     send_payload_to_crm,
-    test_crm_connection,
+    test_crm_connection as probe_crm_connection,
     trigger_auto_crm_sync,
 )
 from app.services.persistence import (
@@ -215,11 +215,44 @@ class TestCRMAdaptersAndPayloads(unittest.TestCase):
 
 class TestCRMAPIRoutes(unittest.TestCase):
     def setUp(self):
+        import os
+        import tempfile
+        from app.services.auth import register_user
+        from app.services.persistence import init_db
+        from app.services.usage import apply_verified_payment_activation, ensure_user_subscription, request_plan_change
+        self._tmp = tempfile.TemporaryDirectory()
+        self.db_path = os.path.join(self._tmp.name, "crm_api.db")
+        self._orig_db = os.environ.get("DATABASE_PATH")
+        os.environ["DATABASE_PATH"] = self.db_path
+        init_db(self.db_path)
+        reg = register_user(
+            full_name="CRM Route Tester",
+            email="crm-routes@example.com",
+            password="StrongPass!123",
+            confirm_password="StrongPass!123",
+            terms_accepted=True,
+            db_path=self.db_path,
+        )
+        self.user = {**reg["user"], "role": "admin"}
+        ensure_user_subscription(self.user["user_id"], db_path=self.db_path)
+        _req = request_plan_change(self.user["user_id"], requested_plan_id="professional", billing_cycle="monthly", db_path=self.db_path)
+        apply_verified_payment_activation(
+            transaction_id=_req["transaction_id"],
+            provider="razorpay",
+            provider_reference="pay_crm_unit",
+            db_path=self.db_path,
+        )
         self.created_dest_ids = []
 
     def tearDown(self):
+        import os
         for did in self.created_dest_ids:
-            delete_crm_destination(did)
+            delete_crm_destination(did, db_path=self.db_path)
+        if self._orig_db is None:
+            os.environ.pop("DATABASE_PATH", None)
+        else:
+            os.environ["DATABASE_PATH"] = self._orig_db
+        self._tmp.cleanup()
 
     def test_destination_crud_endpoints(self):
         create_req = CRMDestinationCreate(
@@ -231,7 +264,7 @@ class TestCRMAPIRoutes(unittest.TestCase):
             auto_sync=True,
             is_active=True,
         )
-        created = create_destination(create_req)
+        created = create_destination(create_req, current_user=self.user)
         dest_id = created["destination_id"]
         self.created_dest_ids.append(dest_id)
 
@@ -240,23 +273,23 @@ class TestCRMAPIRoutes(unittest.TestCase):
         self.assertTrue(created["has_api_key"])
 
         # GET by ID
-        fetched = get_destination_by_id(dest_id)
+        fetched = get_destination_by_id(dest_id, current_user=self.user)
         self.assertEqual(fetched["destination_id"], dest_id)
 
         # PUT update
         update_req = CRMDestinationUpdate(customer_name="Beta CRM Renamed")
-        updated = update_destination(dest_id, update_req)
+        updated = update_destination(dest_id, update_req, current_user=self.user)
         self.assertEqual(updated["customer_name"], "Beta CRM Renamed")
 
         # GET list
-        all_dests = get_destinations(city="Delhi")
+        all_dests = get_destinations(city="Delhi", current_user=self.user)
         self.assertTrue(any(d["destination_id"] == dest_id for d in all_dests))
 
         # DELETE
-        del_resp = delete_destination(dest_id)
+        del_resp = delete_destination(dest_id, current_user=self.user)
         self.assertTrue(del_resp["success"])
         with self.assertRaises(HTTPException):
-            get_destination_by_id(dest_id)
+            get_destination_by_id(dest_id, current_user=self.user)
 
     @patch("requests.post")
     def test_export_leads_by_destination_id(self, mock_post):
@@ -272,7 +305,7 @@ class TestCRMAPIRoutes(unittest.TestCase):
             city_filter="Delhi",
             auto_sync=True,
         )
-        created = create_destination(create_req)
+        created = create_destination(create_req, current_user=self.user)
         dest_id = created["destination_id"]
         self.created_dest_ids.append(dest_id)
 
@@ -281,7 +314,7 @@ class TestCRMAPIRoutes(unittest.TestCase):
             destination_id=dest_id,
             limit=5,
         )
-        result = export_leads_to_crm(export_req)
+        result = export_leads_to_crm(export_req, current_user=self.user)
         self.assertTrue(result["success"])
         self.assertEqual(result["destination_id"], dest_id)
         self.assertEqual(result["status_code"], 200)
@@ -299,7 +332,7 @@ class TestCRMAPIRoutes(unittest.TestCase):
             crm_type="webhook",
             limit=10,
         )
-        result = export_leads_to_crm(export_req)
+        result = export_leads_to_crm(export_req, current_user=self.user)
         self.assertTrue(result["success"])
         self.assertEqual(result["city"], "Delhi")
         self.assertEqual(result["status_code"], 201)

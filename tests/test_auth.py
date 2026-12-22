@@ -29,7 +29,9 @@ class TestStage1Authentication(unittest.TestCase):
         self._orig_admin_env = os.environ.get("AUTH_ADMIN_EMAILS")
         self._orig_rl_env = os.environ.get("AUTH_RATE_LIMIT_MAX_ATTEMPTS")
         self._orig_outreach_key = os.environ.get("EMAIL_OUTREACH_API_KEY")
+        self._orig_auth_provider = os.environ.get("AUTH_PROVIDER")
         os.environ["DATABASE_PATH"] = self.db_path
+        os.environ["AUTH_PROVIDER"] = "local"
         os.environ["AUTH_ADMIN_EMAILS"] = "admin@dakini.test"
         os.environ["AUTH_RATE_LIMIT_MAX_ATTEMPTS"] = "4"
         os.environ.pop("EMAIL_OUTREACH_API_KEY", None)
@@ -46,6 +48,7 @@ class TestStage1Authentication(unittest.TestCase):
         main_mod.app.state.cde_engine = self.orig_cde
         for k, v in (
             ("DATABASE_PATH", self._orig_db_env),
+            ("AUTH_PROVIDER", self._orig_auth_provider),
             ("AUTH_ADMIN_EMAILS", self._orig_admin_env),
             ("AUTH_RATE_LIMIT_MAX_ATTEMPTS", self._orig_rl_env),
             ("EMAIL_OUTREACH_API_KEY", self._orig_outreach_key),

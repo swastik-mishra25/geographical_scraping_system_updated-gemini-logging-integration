@@ -30,7 +30,9 @@ class TestSaaSCrossTenantIsolation(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.db_path = os.path.join(self._tmp.name, "saas_int.db")
         self._orig_db = os.environ.get("DATABASE_PATH")
+        self._orig_auth_provider = os.environ.get("AUTH_PROVIDER")
         os.environ["DATABASE_PATH"] = self.db_path
+        os.environ["AUTH_PROVIDER"] = "local"
         init_db(self.db_path)
 
         # Register two isolated users (Alpha & Beta)
@@ -79,6 +81,10 @@ class TestSaaSCrossTenantIsolation(unittest.TestCase):
             os.environ.pop("DATABASE_PATH", None)
         else:
             os.environ["DATABASE_PATH"] = self._orig_db
+        if self._orig_auth_provider is None:
+            os.environ.pop("AUTH_PROVIDER", None)
+        else:
+            os.environ["AUTH_PROVIDER"] = self._orig_auth_provider
         self._tmp.cleanup()
 
     def test_cde_cross_tenant_isolation_blocks_spoofed_tenant_id(self):

@@ -423,10 +423,11 @@ def export_city_leads_to_all_destinations(
     phone_only: bool = False,
     category: str = "",
     trigger_type: str = "manual_broadcast",
+    tenant_id: str = "",
     db_path: str = DATABASE_PATH,
 ) -> List[Dict[str, Any]]:
-    """Broadcast city leads to all active destinations configured for this city."""
-    destinations = get_crm_destinations_for_city(city=city, auto_sync_only=False, db_path=db_path)
+    """Broadcast city leads to all active destinations configured for this city (scoped by tenant_id when set)."""
+    destinations = get_crm_destinations_for_city(city=city, auto_sync_only=False, tenant_id=tenant_id, db_path=db_path)
     results = []
     for dest in destinations:
         res = export_leads_to_destination(

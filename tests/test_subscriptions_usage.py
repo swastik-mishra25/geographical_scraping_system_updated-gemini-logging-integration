@@ -32,6 +32,7 @@ class TestStage2SubscriptionsAndUsage(unittest.TestCase):
             k: os.environ.get(k)
             for k in (
                 "DATABASE_PATH",
+                "AUTH_PROVIDER",
                 "AUTH_ADMIN_EMAILS",
                 "PAYMENT_PROVIDER",
                 "STRIPE_SECRET_KEY",
@@ -40,6 +41,7 @@ class TestStage2SubscriptionsAndUsage(unittest.TestCase):
             )
         }
         os.environ["DATABASE_PATH"] = self.db_path
+        os.environ["AUTH_PROVIDER"] = "local"
         os.environ["AUTH_ADMIN_EMAILS"] = "admin@saas.test"
         os.environ.pop("PAYMENT_PROVIDER", None)
         os.environ.pop("STRIPE_SECRET_KEY", None)

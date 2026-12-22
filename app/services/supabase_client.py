@@ -28,8 +28,15 @@ class SupabaseClient:
 
     @property
     def is_configured(self) -> bool:
-        """Return True if both URL and Key are present."""
-        return bool(self.url and self.key and self.url.startswith("http"))
+        """Return True if both URL and Key are real non-placeholder values."""
+        u = (self.url or "").strip().lower()
+        k = (self.key or "").strip().lower()
+        if not u or not k or not u.startswith(("http://", "https://")):
+            return False
+        placeholder_tokens = ("your-project-id", "your-supabase", "placeholder", "example.com", "changeme")
+        if any(tok in u for tok in placeholder_tokens) or any(tok in k for tok in placeholder_tokens):
+            return False
+        return True
 
     def _headers(self, prefer_merge: bool = False) -> dict[str, str]:
         headers = {

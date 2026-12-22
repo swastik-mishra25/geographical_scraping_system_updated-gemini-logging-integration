@@ -15,14 +15,18 @@ from datetime import datetime, timezone
 import json
 import logging
 from logging.handlers import RotatingFileHandler
+import os
 from pathlib import Path
 import re
+import sys
 import threading
 from typing import Any
 
 from app.config import DATA_DIR
 
 request_id_var: ContextVar[str] = ContextVar("dakini_request_id", default="-")
+user_id_var: ContextVar[str] = ContextVar("dakini_user_id", default="-")
+tenant_id_var: ContextVar[str] = ContextVar("dakini_tenant_id", default="-")
 
 LOG_DIR = Path(DATA_DIR) / "logs"
 EXECUTION_LOG_FILE = LOG_DIR / "dakini_execution.jsonl"
@@ -34,6 +38,16 @@ _SECRET_PATTERNS = [
     re.compile(r"(Bearer\s+)[A-Za-z0-9._-]{12,}", re.I),
 ]
 
+_PII_PATTERNS = [
+    # Email addresses (mask local & domain while avoiding image extensions / code)
+    (re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,24}\b"), "[EMAIL_REDACTED]"),
+    # International +91 / E.164 phone numbers (10-15 digits)
+    (re.compile(r"(?<!\w)\+91[\s-]?\d{5}[\s-]?\d{5}(?!\w)"), "[PHONE_REDACTED]"),
+    (re.compile(r"(?<!\w)\+(?:[1-9]\d{0,2}[\s-]?)\d{7,12}(?!\w)"), "[PHONE_REDACTED]"),
+    # Standalone 10-digit Indian mobile numbers starting with 6-9 (not embedded in longer IDs/timestamps)
+    (re.compile(r"(?<![A-Za-z0-9_.-])[6-9]\d{9}(?![A-Za-z0-9_.-])"), "[PHONE_REDACTED]"),
+]
+
 _RING_LOCK = threading.Lock()
 _RECENT_LOGS: deque[dict[str, Any]] = deque(maxlen=500)
 _CONFIGURED = False
@@ -41,7 +55,7 @@ _CONFIG_LOCK = threading.Lock()
 
 
 def redact_secrets(text: str) -> str:
-    """Mask API keys and bearer tokens so secrets never appear in logs."""
+    """Mask API keys, bearer tokens, and email/phone PII so secrets and PII never appear in logs."""
     if not text:
         return ""
     cleaned = str(text)
@@ -50,6 +64,9 @@ def redact_secrets(text: str) -> str:
             cleaned = pat.sub(r"\1[REDACTED]", cleaned)
         else:
             cleaned = pat.sub("[REDACTED]", cleaned)
+    if os.getenv("LOG_REDACT_PII", "true").strip().lower() not in {"0", "false", "no", "off"}:
+        for pat, repl in _PII_PATTERNS:
+            cleaned = pat.sub(repl, cleaned)
     return cleaned
 
 
@@ -76,7 +93,9 @@ def _record_to_entry(record: logging.LogRecord) -> dict[str, Any]:
     details = getattr(record, "exec_details", None)
     safe_details = _sanitize_value(details) if isinstance(details, dict) else {}
     req_id = getattr(record, "request_id", None) or request_id_var.get("-")
-    return {
+    uid = getattr(record, "user_id", None) or user_id_var.get("-")
+    tid = getattr(record, "tenant_id", None) or tenant_id_var.get("-")
+    entry = {
         "timestamp": datetime.fromtimestamp(record.created, tz=timezone.utc).isoformat(),
         "level": record.levelname,
         "logger": record.name,
@@ -85,6 +104,11 @@ def _record_to_entry(record: logging.LogRecord) -> dict[str, Any]:
         "message": msg,
         "details": safe_details,
     }
+    if uid and uid != "-":
+        entry["user_id"] = uid
+    if tid and tid != "-":
+        entry["tenant_id"] = tid
+    return entry
 
 
 class _ConsoleExecutionFormatter(logging.Formatter):
@@ -132,9 +156,12 @@ def configure_execution_logging(level: int = logging.INFO) -> Path:
         dakini_logger.handlers.clear()
         dakini_logger.propagate = True
 
-        console_handler = logging.StreamHandler()
+        log_fmt = (os.getenv("LOG_FORMAT") or "text").strip().lower()
+        console_handler = logging.StreamHandler(sys.stdout if log_fmt == "json" else sys.stderr)
         console_handler.setLevel(level)
-        console_handler.setFormatter(_ConsoleExecutionFormatter())
+        console_handler.setFormatter(
+            _JsonlExecutionFormatter() if log_fmt == "json" else _ConsoleExecutionFormatter()
+        )
         dakini_logger.addHandler(console_handler)
 
         try:

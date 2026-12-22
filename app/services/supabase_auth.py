@@ -25,7 +25,7 @@ from app.services.auth import (
     _ON_USER_CREATED_HOOK,
     get_auth_config,
     get_user_by_id,
-    validate_email,
+    validate_email_address,
     validate_full_name,
     validate_password_strength,
 )
@@ -214,11 +214,10 @@ def sync_supabase_user_shadow(
                         """
                         UPDATE users
                         SET email = ?, full_name = ?, role = ?, email_verified = ?,
-                            email_verified_at = CASE WHEN ? != '' THEN ? ELSE email_verified_at END,
                             last_login_at = ?, updated_at = ?
                         WHERE user_id = ?
                         """,
-                        (email, eff_name, eff_role, is_verified, verified_at, verified_at, now_iso, now_iso, uid),
+                        (email, eff_name, eff_role, is_verified, now_iso, now_iso, uid),
                     )
                 else:
                     # Insert new shadow user with unmatchable password_hash placeholder
@@ -226,11 +225,11 @@ def sync_supabase_user_shadow(
                         """
                         INSERT INTO users (
                             user_id, full_name, email, password_hash, role,
-                            is_active, email_verified, email_verified_at,
+                            is_active, email_verified,
                             terms_accepted_at, last_login_at, created_at, updated_at
-                        ) VALUES (?, ?, ?, 'supabase_managed', ?, 1, ?, ?, ?, ?, ?, ?)
+                        ) VALUES (?, ?, ?, 'supabase_managed', ?, 1, ?, ?, ?, ?, ?)
                         """,
-                        (uid, full_name, email, role, is_verified, verified_at, now_iso, now_iso, now_iso, now_iso),
+                        (uid, full_name, email, role, is_verified, now_iso, now_iso, now_iso, now_iso),
                     )
                     created_new = True
         finally:
@@ -296,7 +295,7 @@ def supabase_signup(
 ) -> dict[str, Any]:
     cfg = _require_configured()
     clean_name = validate_full_name(full_name)
-    clean_email = validate_email(email)
+    clean_email = validate_email_address(email)
     if password != confirm_password:
         raise AuthError("Password and confirm password do not match.", status_code=400, code="password_mismatch")
     validate_password_strength(password)
@@ -483,7 +482,7 @@ def supabase_change_password(
 
 def supabase_forgot_password(email: str) -> dict[str, Any]:
     cfg = _require_configured()
-    clean_email = validate_email(email)
+    clean_email = validate_email_address(email)
     resp = _request(
         "POST",
         "/auth/v1/recover",
@@ -549,7 +548,7 @@ def supabase_verify_email(*, token: str, email: str = "") -> dict[str, Any]:
 
 def supabase_resend_verification(email: str) -> dict[str, Any]:
     cfg = _require_configured()
-    clean_email = validate_email(email)
+    clean_email = validate_email_address(email)
     resp = _request(
         "POST",
         "/auth/v1/resend",

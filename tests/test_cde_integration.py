@@ -265,7 +265,7 @@ class TestCDEIntegration(unittest.TestCase):
         self.assertEqual(r_cde_unauth.status_code, 302)
         self.assertIn("/login?next=/cde", r_cde_unauth.headers.get("location", ""))
 
-        with patch.dict(os.environ, {"DATABASE_PATH": self.db_path}):
+        with patch.dict(os.environ, {"DATABASE_PATH": self.db_path, "AUTH_PROVIDER": "local"}):
             su = client.post(
                 "/api/auth/signup",
                 json={

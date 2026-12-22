@@ -5,11 +5,16 @@ import os
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from app.auth_api import get_current_user, require_admin_or_api_key
 from app.config import DATABASE_PATH
+from app.services.audit_log import list_audit_events, verify_audit_chain
+from app.services.dunning import list_dunning_events, process_failed_payment_event
+from app.services.invoices import get_user_invoice, list_user_invoices, render_invoice_html, render_invoice_pdf
 from app.services.payment import get_payment_provider, get_payment_status_summary
+from app.services.wallet import apply_verified_topup_activation, create_credit_topup_checkout, get_wallet_summary
 from app.services.plans import (
     CREDIT_COSTS,
     CREDIT_POLICY_SUMMARY,
@@ -57,6 +62,10 @@ class PlanChangeRequestBody(BaseModel):
     notes: str = Field(default="", max_length=1000)
     contact_email: str = Field(default="", max_length=254)
     organization: str = Field(default="", max_length=200)
+
+
+class WalletTopupRequestBody(BaseModel):
+    credits: int = Field(..., ge=10, le=1_000_000)
 
 
 class PlanAdminUpdateBody(BaseModel):
@@ -140,6 +149,104 @@ def build_saas_router() -> APIRouter:
     def my_payment_transactions(current_user: dict[str, Any] = Depends(get_current_user)):
         return {"transactions": list_payment_transactions(str(current_user["user_id"]), db_path=_db_path())}
 
+    # ---------------- Checkout & GST Invoices ----------------
+    @router.post("/payments/checkout")
+    def create_payment_checkout(
+        payload: PlanChangeRequestBody,
+        request: Request,
+        current_user: dict[str, Any] = Depends(get_current_user),
+    ):
+        try:
+            res = request_plan_change(
+                str(current_user["user_id"]),
+                requested_plan_id=payload.plan_id,
+                billing_cycle=payload.billing_cycle,
+                notes=payload.notes,
+                contact_email=payload.contact_email or current_user.get("email", ""),
+                organization=payload.organization,
+                return_url=str(request.base_url).rstrip("/") + "/subscription",
+                db_path=_db_path(),
+            )
+        except QuotaError as exc:
+            raise quota_error_to_http(exc) from exc
+        http_status = int(res.get("checkout_http_status") or 200)
+        if http_status >= 400:
+            return JSONResponse(status_code=http_status, content=res)
+        return res
+
+    @router.get("/invoices")
+    def my_invoices(
+        limit: int = Query(default=50, ge=1, le=200),
+        current_user: dict[str, Any] = Depends(get_current_user),
+    ):
+        return {"invoices": list_user_invoices(str(current_user["user_id"]), limit=limit, db_path=_db_path())}
+
+    @router.get("/invoices/{invoice_id}")
+    def get_my_invoice(invoice_id: str, current_user: dict[str, Any] = Depends(get_current_user)):
+        inv = get_user_invoice(invoice_id, str(current_user["user_id"]), db_path=_db_path())
+        if not inv:
+            raise HTTPException(status_code=404, detail="Invoice not found.")
+        return inv
+
+    @router.get("/invoices/{invoice_id}/download")
+    def download_my_invoice(
+        invoice_id: str,
+        format: str = Query(default="html", pattern="^(html|pdf)$"),
+        current_user: dict[str, Any] = Depends(get_current_user),
+    ):
+        inv = get_user_invoice(invoice_id, str(current_user["user_id"]), db_path=_db_path())
+        if not inv:
+            raise HTTPException(status_code=404, detail="Invoice not found.")
+        if format == "pdf":
+            pdf_bytes = render_invoice_pdf(inv)
+            return Response(
+                content=pdf_bytes,
+                media_type="application/pdf",
+                headers={"Content-Disposition": f'attachment; filename="{inv["invoice_number"]}.pdf"'},
+            )
+        return HTMLResponse(
+            content=render_invoice_html(inv),
+            headers={"Content-Disposition": f'attachment; filename="{inv["invoice_number"]}.html"'},
+        )
+
+    @router.get("/invoices/{invoice_id}/pdf")
+    def download_my_invoice_pdf(invoice_id: str, current_user: dict[str, Any] = Depends(get_current_user)):
+        inv = get_user_invoice(invoice_id, str(current_user["user_id"]), db_path=_db_path())
+        if not inv:
+            raise HTTPException(status_code=404, detail="Invoice not found.")
+        return Response(
+            content=render_invoice_pdf(inv),
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{inv["invoice_number"]}.pdf"'},
+        )
+
+    # ---------------- PAYG Credit Wallet & Top-Up (PR-03) ----------------
+    @router.get("/wallet")
+    def my_wallet(current_user: dict[str, Any] = Depends(get_current_user)):
+        return get_wallet_summary(str(current_user["user_id"]), db_path=_db_path())
+
+    @router.post("/wallet/topup")
+    def request_wallet_topup(
+        payload: WalletTopupRequestBody,
+        request: Request,
+        current_user: dict[str, Any] = Depends(get_current_user),
+    ):
+        res = create_credit_topup_checkout(
+            str(current_user["user_id"]),
+            credits=payload.credits,
+            return_url=str(request.base_url).rstrip("/") + "/usage",
+            db_path=_db_path(),
+        )
+        http_status = int(res.get("http_status") or 200)
+        if http_status >= 400:
+            return JSONResponse(status_code=http_status, content=res)
+        return res
+
+    # ---------------- Dunning / Failed Renewal History (PR-06) ----------------
+    @router.get("/subscription/dunning")
+    def my_dunning_events(current_user: dict[str, Any] = Depends(get_current_user)):
+        return {"events": list_dunning_events(str(current_user["user_id"]), db_path=_db_path())}
+
     # ---------------- Verified Payment Webhook Receiver ----------------
     @router.post("/subscriptions/webhook/{provider_name}")
     async def payment_webhook(provider_name: str, request: Request):
@@ -156,15 +263,46 @@ def build_saas_router() -> APIRouter:
             or request.headers.get("X-Razorpay-Signature")
             or ""
         )
-        ok, event, reason = provider.verify_webhook(payload_bytes=raw_body, signature_header=sig)
+        ts_hdr = request.headers.get("X-Webhook-Timestamp") or ""
+        try:
+            ok, event, reason = provider.verify_webhook(
+                payload_bytes=raw_body,
+                signature_header=sig,
+                timestamp_header=ts_hdr,
+            )
+        except TypeError:
+            ok, event, reason = provider.verify_webhook(payload_bytes=raw_body, signature_header=sig)
         if not ok:
             raise HTTPException(status_code=401, detail=reason)
 
         tx_id = str(event.get("transaction_id") or "").strip()
         event_status = str(event.get("status") or "").strip().lower()
         provider_ref = str(event.get("provider_reference") or event.get("id") or "").strip()
+
+        # Failed renewal / declined payment -> record dunning schedule (never activates paid access)
+        if event_status in ("failed", "declined", "payment_failed"):
+            return process_failed_payment_event(
+                transaction_id=tx_id,
+                user_id=str(event.get("user_id") or ""),
+                provider=provider.name,
+                provider_reference=provider_ref,
+                reason=str(event.get("failure_reason") or "Payment declined"),
+                db_path=_db_path(),
+            )
+
         if event_status not in ("succeeded", "paid", "verified") or not tx_id:
             return {"ignored": True, "reason": "Event does not represent a verified completed payment."}
+
+        # PAYG wallet top-up activation
+        if tx_id.startswith("tx_top_") or str(event.get("purpose") or "").lower() == "wallet_topup":
+            return apply_verified_topup_activation(
+                transaction_id=tx_id,
+                provider=provider.name,
+                provider_reference=provider_ref,
+                event_metadata=event,
+                db_path=_db_path(),
+            )
+
         try:
             return apply_verified_payment_activation(
                 transaction_id=tx_id,
@@ -205,5 +343,16 @@ def build_saas_router() -> APIRouter:
     @router.post("/admin/usage/reset/{user_id}", dependencies=[Depends(require_admin_or_api_key)])
     def admin_reset_user_usage(user_id: str, period_type: str = Query(default="all", pattern="^(daily|monthly|all)$")):
         return reset_user_usage(user_id, period_type=period_type, db_path=_db_path())
+
+    @router.get("/admin/audit", dependencies=[Depends(require_admin_or_api_key)])
+    def admin_list_audit_chain(
+        limit: int = Query(default=100, ge=1, le=500),
+        category: str = Query(default=""),
+    ):
+        return {"entries": list_audit_events(limit=limit, category=category, db_path=_db_path())}
+
+    @router.get("/admin/audit/verify", dependencies=[Depends(require_admin_or_api_key)])
+    def admin_verify_audit_chain():
+        return verify_audit_chain(db_path=_db_path())
 
     return router

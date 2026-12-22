@@ -420,6 +420,13 @@ def request_plan_change(
         "activated": False,
         "payment_required": True,
         "payment_gateway_configured": bool(checkout.get("configured")),
+        "provider": checkout.get("provider", provider.name),
+        "checkout_status": tx_status,
+        "checkout_http_status": int(checkout.get("http_status") or 200),
+        "order_id": checkout.get("order_id"),
+        "amount_paise": checkout.get("amount_paise"),
+        "currency": checkout.get("currency") or target_plan.get("currency", "INR"),
+        "key_id": checkout.get("key_id"),
         "checkout_url": checkout.get("checkout_url"),
         "message": checkout.get("message"),
         "subscription": get_subscription_details(user_id, db_path=db_path)["subscription"],
@@ -497,6 +504,45 @@ def apply_verified_payment_activation(
         finally:
             conn.close()
 
+    # Generate GST invoice idempotently after verified payment commit
+    invoice: Optional[dict[str, Any]] = None
+    try:
+        from app.services.invoices import create_gst_invoice_for_transaction
+        meta = event_metadata or {}
+        invoice = create_gst_invoice_for_transaction(
+            transaction_id=transaction_id,
+            user_id=str(tx["user_id"]),
+            plan_id=str(tx["plan_id"]),
+            billing_cycle=str(tx["billing_cycle"]),
+            amount=meta.get("amount_paid") if meta.get("amount_paid") is not None else tx["amount"],
+            currency=str(meta.get("currency") or tx["currency"] or "INR"),
+            provider=provider,
+            provider_reference=provider_reference,
+            customer_email=str(meta.get("customer_email") or ""),
+            customer_state=str(meta.get("customer_state") or ""),
+            db_path=db_path,
+        )
+    except Exception as inv_exc:
+        usage_logger.warning("Failed to generate GST invoice for %s: %s", transaction_id, inv_exc)
+
+    try:
+        from app.services.audit_log import append_audit_event
+        append_audit_event(
+            category="billing",
+            action="subscription_activated_verified",
+            actor_user_id=str(tx["user_id"]),
+            subject_id=transaction_id,
+            payload={
+                "plan_id": str(tx["plan_id"]),
+                "provider": provider,
+                "provider_reference": provider_reference,
+                "invoice_number": (invoice or {}).get("invoice_number"),
+            },
+            db_path=db_path,
+        )
+    except Exception as aud_exc:
+        usage_logger.warning("Failed to append audit chain event for %s: %s", transaction_id, aud_exc)
+
     log_execution(
         usage_logger,
         "SUBSCRIPTION_ACTIVATED_VERIFIED",
@@ -504,6 +550,7 @@ def apply_verified_payment_activation(
         user_id=tx["user_id"],
         plan_id=tx["plan_id"],
         provider=provider,
+        invoice_number=(invoice or {}).get("invoice_number"),
     )
     return {
         "activated": True,
@@ -511,6 +558,8 @@ def apply_verified_payment_activation(
         "user_id": tx["user_id"],
         "plan_id": tx["plan_id"],
         "current_period_end": period_end,
+        "invoice_id": (invoice or {}).get("invoice_id"),
+        "invoice_number": (invoice or {}).get("invoice_number"),
     }
 
 

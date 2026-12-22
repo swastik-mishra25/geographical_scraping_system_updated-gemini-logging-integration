@@ -1,0 +1,78 @@
+services:
+  - type: web
+    name: dakini-ai-geo-scraper-saas
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: standard
+    region: singapore
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: WEB_CONCURRENCY
+        value: "2"
+      - key: LOG_FORMAT
+        value: json
+      - key: AUTH_PROVIDER
+        value: supabase
+      - key: USE_SUPABASE
+        value: "true"
+      - key: AUTH_COOKIE_SECURE
+        value: "true"
+      - key: AUTH_COOKIE_SAMESITE
+        value: lax
+      - key: TRUST_PROXY_HEADERS
+        value: "true"
+      - key: PAYMENT_PROVIDER
+        value: razorpay
+      - key: SAAS_BILLING_CURRENCY
+        value: INR
+      - key: APP_PUBLIC_BASE_URL
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: CDE_LLM_PROVIDER
+        value: gemini
+      - key: CDE_GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_SECURITY
+        value: starttls
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: EMAIL_FROM_ADDRESS
+        sync: false
+      - key: EMAIL_OUTREACH_API_KEY
+        sync: false
+      - key: AUTH_ADMIN_EMAILS
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+      - key: METRICS_TOKEN
+        sync: false
+      - key: MAX_REQUEST_BODY_BYTES
+        value: "5242880"

@@ -110,7 +110,38 @@ def run_live_crm_test() -> bool:
     all_passed = True
     created_dest_ids = []
 
-    # Seed required leads for deterministic CRM test runs
+    # Seed isolated DB & authenticated admin test user for SaaS CRM handlers
+    import os
+    import tempfile
+    from app.services.auth import register_user
+    from app.services.persistence import init_db
+    from app.services.usage import apply_verified_payment_activation, ensure_user_subscription, request_plan_change
+
+    tmp_dir = tempfile.TemporaryDirectory()
+    db_path = str(Path(tmp_dir.name) / "crm_live_e2e.db")
+    orig_db = os.environ.get("DATABASE_PATH")
+    os.environ["DATABASE_PATH"] = db_path
+    init_db(db_path)
+    reg = register_user(
+        full_name="CRM E2E Tester",
+        email="crm-e2e@example.com",
+        password="StrongPass!123",
+        confirm_password="StrongPass!123",
+        terms_accepted=True,
+        db_path=db_path,
+    )
+    current_user = {**reg["user"], "role": "admin"}
+    uid = str(current_user["user_id"])
+    ensure_user_subscription(uid, db_path=db_path)
+    _req = request_plan_change(uid, requested_plan_id="professional", billing_cycle="monthly", db_path=db_path)
+    apply_verified_payment_activation(
+        transaction_id=_req["transaction_id"],
+        provider="razorpay",
+        provider_reference="pay_crm_e2e",
+        db_path=db_path,
+    )
+
+    # Seed required leads for deterministic CRM test runs (scoped to test user)
     for i in range(1, 6):
         save_company({
             "company_name": f"Bhubaneswar Digital Test {i}",
@@ -120,7 +151,9 @@ def run_live_crm_test() -> bool:
             "state": "Odisha",
             "confidence_score": 90,
             "verification_status": "verified",
-        })
+            "tenant_id": uid,
+            "owner_user_id": uid,
+        }, db_path=db_path)
     for i in range(1, 5):
         save_company({
             "company_name": f"Delhi Digital Test {i}",
@@ -130,7 +163,9 @@ def run_live_crm_test() -> bool:
             "state": "Delhi",
             "confidence_score": 85,
             "verification_status": "verified",
-        })
+            "tenant_id": uid,
+            "owner_user_id": uid,
+        }, db_path=db_path)
 
     try:
         # -----------------------------------------------------------------
@@ -170,7 +205,7 @@ def run_live_crm_test() -> bool:
             city_filter="Bhubaneswar",
             auto_sync=True,
             is_active=True,
-        ))
+        ), current_user=current_user)
         created_dest_ids.append(dest_hub["destination_id"])
         print(f"  ✓ Created HubSpot destination '{dest_hub['customer_name']}' (ID: {dest_hub['destination_id']})")
 
@@ -183,7 +218,7 @@ def run_live_crm_test() -> bool:
             city_filter="Delhi, Mumbai",
             auto_sync=True,
             is_active=True,
-        ))
+        ), current_user=current_user)
         created_dest_ids.append(dest_zoho["destination_id"])
         print(f"  ✓ Created Zoho destination '{dest_zoho['customer_name']}' (ID: {dest_zoho['destination_id']})")
 
@@ -195,19 +230,19 @@ def run_live_crm_test() -> bool:
             city_filter="*",
             auto_sync=True,
             is_active=True,
-        ))
+        ), current_user=current_user)
         created_dest_ids.append(dest_webhook["destination_id"])
         print(f"  ✓ Created Wildcard Webhook destination '{dest_webhook['customer_name']}' (ID: {dest_webhook['destination_id']})")
 
         # 2d. Read & Update Test
-        fetched = get_destination_by_id(dest_hub["destination_id"])
+        fetched = get_destination_by_id(dest_hub["destination_id"], current_user=current_user)
         assert fetched["customer_name"] == "Vertex Enterprise (HubSpot)"
-        updated = update_destination(dest_hub["destination_id"], CRMDestinationUpdate(customer_name="Vertex Enterprise (HubSpot Production)"))
+        updated = update_destination(dest_hub["destination_id"], CRMDestinationUpdate(customer_name="Vertex Enterprise (HubSpot Production)"), current_user=current_user)
         assert updated["customer_name"] == "Vertex Enterprise (HubSpot Production)"
         print(f"  ✓ Successfully verified GET and PUT update operations")
 
         # 2e. List & Filtering Test
-        dests_delhi = get_destinations(city="Delhi")
+        dests_delhi = get_destinations(city="Delhi", current_user=current_user)
         delhi_names = [d["customer_name"] for d in dests_delhi]
         assert "Nexus Capital (Zoho)" in delhi_names, "Nexus Capital should match Delhi"
         assert "Global Data Lake (Webhook)" in delhi_names, "Global Data Lake (*) should match Delhi"
@@ -226,7 +261,7 @@ def run_live_crm_test() -> bool:
             city="Bhubaneswar",
             limit=5,
             phone_only=True,
-        ))
+        ), current_user=current_user)
         assert export_resp["success"] is True, f"Export failed: {export_resp}"
         assert export_resp["status_code"] == 200
         assert export_resp["leads_count"] == 5, f"Expected 5 leads, got {export_resp['leads_count']}"
@@ -251,7 +286,7 @@ def run_live_crm_test() -> bool:
             destination_id=dest_zoho["destination_id"],
             city="Delhi",
             limit=4,
-        ))
+        ), current_user=current_user)
         assert export_resp_zoho["success"] is True
         assert export_resp_zoho["leads_count"] == 4
 
@@ -276,7 +311,7 @@ def run_live_crm_test() -> bool:
             crm_type="webhook",
             city="Bhubaneswar",
             limit=3,
-        ))
+        ), current_user=current_user)
         assert dyn_resp["success"] is True
         assert dyn_resp["status_code"] == 200
 
@@ -296,7 +331,7 @@ def run_live_crm_test() -> bool:
             pre_bcast_count = len(CAPTURED_REQUESTS)
 
         # Broadcast for Bhubaneswar: should dispatch to HubSpot (Bhubaneswar) & Webhook (*), but skip Zoho (Delhi/Mumbai)
-        bcast_results = export_leads_to_crm(CRMExportRequest(city="Bhubaneswar", limit=2))
+        bcast_results = export_leads_to_crm(CRMExportRequest(city="Bhubaneswar", limit=2), current_user=current_user)
         assert isinstance(bcast_results, list)
         assert len(bcast_results) == 2, f"Expected 2 matching destinations, got {len(bcast_results)}"
         assert all(r["success"] for r in bcast_results)
@@ -310,7 +345,7 @@ def run_live_crm_test() -> bool:
             pre_auto_count = len(CAPTURED_REQUESTS)
 
         # Trigger hook asynchronously as orchestrator does upon scrape completion
-        trigger_auto_crm_sync(city="Bhubaneswar", run_id="run_live_test_999")
+        trigger_auto_crm_sync(city="Bhubaneswar", run_id="run_live_test_999", db_path=db_path)
         # Give daemon worker thread a moment to fetch destinations and dispatch HTTP requests
         time.sleep(0.8)
 
@@ -324,7 +359,7 @@ def run_live_crm_test() -> bool:
         # TEST 8: Audit Logs & Telemetry Query (/api/crm/logs)
         # -----------------------------------------------------------------
         print("\n[TEST 8] Verifying SQLite Audit Logs & Telemetry (/api/crm/logs)...")
-        logs = get_crm_logs(limit=20)
+        logs = get_crm_logs(limit=20, current_user=current_user)
         assert len(logs) >= 5, f"Expected at least 5 audit records, found {len(logs)}"
         first_log = logs[0]
         assert "destination_id" in first_log
@@ -349,9 +384,14 @@ def run_live_crm_test() -> bool:
     finally:
         # Cleanup registered test destinations
         for did in created_dest_ids:
-            delete_crm_destination(did)
+            delete_crm_destination(did, db_path=db_path)
         httpd.shutdown()
         server_thread.join(timeout=1.0)
+        if orig_db is None:
+            os.environ.pop("DATABASE_PATH", None)
+        else:
+            os.environ["DATABASE_PATH"] = orig_db
+        tmp_dir.cleanup()
 
 
 if __name__ == "__main__":
