@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dakini AI — Pricing &amp; Subscription Plans</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css?v=3.3.0" />
+  <style>
+    .pricing-hero {
+      text-align: center;
+      padding: 20px 12px 10px;
+      max-width: 760px;
+      margin: 0 auto 24px;
+    }
+    .pricing-hero h1 {
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--text-black);
+    }
+    .pricing-hero p {
+      font-size: 14.5px;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+    .billing-toggle-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-light);
+      border-radius: 9999px;
+      padding: 4px;
+      margin-top: 18px;
+    }
+    .billing-toggle-btn {
+      border: none;
+      background: transparent;
+      padding: 8px 18px;
+      border-radius: 9999px;
+      font-family: var(--font-main);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .billing-toggle-btn.active {
+      background: var(--violet-btn);
+      color: var(--text-black);
+      box-shadow: 0 1px 4px var(--violet-glow);
+    }
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    @media (max-width: 1120px) {
+      .pricing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .pricing-grid { grid-template-columns: 1fr; }
+    }
+    .plan-card {
+      background: #ffffff;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: var(--shadow-sm);
+      position: relative;
+    }
+    .plan-card.recommended {
+      border: 2px solid var(--violet-btn-active);
+      background: #faf8ff;
+      box-shadow: 0 8px 24px rgba(139, 92, 246, 0.14);
+    }
+    .plan-ribbon {
+      position: absolute;
+      top: -11px;
+      right: 16px;
+      background: var(--violet-btn-active);
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 9999px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .plan-name { font-size: 18px; font-weight: 800; color: var(--text-black); }
+    .plan-tagline { font-size: 12.5px; color: var(--text-muted); margin-top: 4px; min-height: 36px; }
+    .plan-price-box { margin: 16px 0; padding-bottom: 14px; border-bottom: 1px solid var(--border-light); }
+    .plan-price { font-size: 26px; font-weight: 800; color: var(--text-black); }
+    .plan-price-note { font-size: 11.5px; color: var(--text-subtle); margin-top: 2px; }
+    .plan-quota-list { list-style: none; display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; font-size: 12.5px; }
+    .plan-quota-list li { display: flex; justify-content: space-between; gap: 8px; }
+    .plan-quota-list strong { font-family: var(--font-mono); font-size: 12px; color: #5b21b6; }
+    .plan-bullets { list-style: none; display: flex; flex-direction: column; gap: 6px; margin: 10px 0 18px; font-size: 12.5px; color: var(--text-body); }
+    .plan-bullets li::before { content: "✓ "; color: #16a34a; font-weight: 800; }
+    .compare-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      background: #ffffff;
+    }
+    .compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .compare-table th, .compare-table td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border-light);
+      text-align: center;
+    }
+    .compare-table th:first-child, .compare-table td:first-child {
+      text-align: left;
+      font-weight: 700;
+      color: var(--text-black);
+    }
+    .compare-table thead th {
+      background: #faf8ff;
+      font-weight: 800;
+      color: var(--text-black);
+    }
+    .notice-box {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      font-size: 12.5px;
+      margin-bottom: 18px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <header class="top-bar">
+      <a href="/" class="brand-group" style="text-decoration: none;">
+        <div class="brand-icon">⚡</div>
+        <div>
+          <div class="brand-title">Dakini AI — <span>Plans &amp; Pricing</span></div>
+          <div class="brand-subtitle">Configurable SaaS quotas enforced on the backend</div>
+        </div>
+      </a>
+      <div class="top-meta">
+        <a href="/" class="status-badge" style="text-decoration: none;">🔍 Scraper</a>
+        <a href="/usage" class="status-badge" style="text-decoration: none;">📊 <span id="hdrCreditsText">Usage</span></a>
+        <a href="/api-docs" class="status-badge" style="text-decoration: none;">📘 API Limits</a>
+        <a id="hdrLoginLink" href="/login?next=/pricing" class="status-badge" style="text-decoration: none; background: var(--violet-btn);">Log In / Sign Up</a>
+        <div id="hdrAccountNav" style="display: none; align-items: center; gap: 6px;">
+          <a href="/profile" class="status-badge" style="text-decoration: none; background: #faf8ff;">
+            👤 <span id="hdrUserName">Account</span> · <span id="hdrPlanBadge" style="color: #6d28d9;">Plan</span>
+          </a>
+          <button id="btnHeaderLogout" type="button" class="status-badge" style="cursor: pointer; background: #ffffff;" onclick="dakiniLogout()">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="pricing-hero">
+      <h1>Simple, Transparent Pay-As-You-Go Pricing</h1>
+      <p>Mirrored verbatim from <a href="https://dakini-ai.com/" target="_blank" rel="noopener noreferrer" style="color: #6d28d9; font-weight: 700;">dakini-ai.com</a> · INR (₹) · Processed securely via Razorpay · Cancel anytime with zero lock-in</p>
+      <div class="billing-toggle-wrap" role="note" aria-label="Billing model">
+        <span class="billing-toggle-btn active" style="cursor: default;">₹ INR · Usage-Based (Per Connected Minute)</span>
+        <span class="billing-toggle-btn" style="cursor: default;">14-Day Money-Back Guarantee</span>
+      </div>
+    </section>
+
+    <div id="pricingGatewayNotice" class="notice-box" style="display: none;"></div>
+    <div id="pricingActionBanner" class="status-banner" style="display: none; margin-bottom: 16px;"></div>
+
+    <section id="pricingCardsGrid" class="pricing-grid">
+      <div style="grid-column: 1 / -1; text-align: center; padding: 30px; color: var(--text-subtle);">
+        Loading Dakini AI pricing tiers...
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom: 20px;">
+      <h2 style="font-size: 17px; font-weight: 800; margin-bottom: 4px;">Billing, Cancellation &amp; Refund Policies</h2>
+      <p id="policyMetaText" style="font-size: 12.5px; color: var(--text-subtle); margin-bottom: 12px;"></p>
+      <div id="policiesGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;"></div>
+    </section>
+
+    <section class="card" style="margin-bottom: 20px;">
+      <h2 style="font-size: 17px; font-weight: 800; margin-bottom: 4px;">Backend-Enforced Platform Quota Comparison</h2>
+      <p style="font-size: 12.5px; color: var(--text-subtle); margin-bottom: 12px;">Live scraping, CDE, export, and email-outreach allowances enforced by the FastAPI backend (<code>subscription_plans</code>).</p>
+      <div class="compare-table-wrap">
+        <table class="compare-table" id="comparisonTable">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" style="background: #faf8ff; border-color: var(--violet-border);">
+      <h2 style="font-size: 15px; font-weight: 800; margin-bottom: 6px;">How Credits Are Calculated</h2>
+      <p id="creditPolicyText" style="font-size: 13px; color: var(--text-body);"></p>
+      <div id="creditCostsRow" style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px;"></div>
+      <div style="margin-top: 12px;">
+        <a href="/api-docs" style="color: #6d28d9; font-size: 12.5px; font-weight: 700; text-decoration: none;">
+          Read full external &amp; internal API limit documentation →
+        </a>
+      </div>
+    </section>
+  </div>
+
+  <!-- Enterprise Contact Sales Modal -->
+  <div id="enterpriseModal" class="env-modal-backdrop" style="display: none;" role="dialog" aria-modal="true">
+    <div class="env-modal-panel" style="max-width: 520px;">
+      <div class="env-modal-header">
+        <div>
+          <h2 style="font-size: 17px; font-weight: 800;">Contact Sales — Dakini Enterprise</h2>
+          <p style="font-size: 12.5px; color: var(--text-muted);">Tailored volume pricing, webhooks, custom tools, CRM/Shopify/WhatsApp &amp; custom SLAs. Direct email: <a href="mailto:support@dakini-ai.com" style="color: #6d28d9; font-weight: 700;">support@dakini-ai.com</a>.</p>
+        </div>
+        <button type="button" class="btn-action-sm btn-violet-outline" style="flex: none;" onclick="closeEnterpriseModal()">✕</button>
+      </div>
+      <form id="enterpriseInquiryForm" style="display: flex; flex-direction: column; gap: 12px;">
+        <div class="form-group">
+          <label class="form-label" for="entOrg">Organization / Team Name</label>
+          <input id="entOrg" class="form-input" required placeholder="e.g. Acme Growth Labs" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="entEmail">Work Email</label>
+          <input id="entEmail" type="email" class="form-input" required placeholder="you@company.com" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="entNotes">Estimated Monthly Leads / Requirements</label>
+          <textarea id="entNotes" class="outreach-textarea" style="min-height: 90px;" placeholder="Describe target volumes, regions, or custom integrations..."></textarea>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px;">
+          <button type="button" class="btn-action-sm btn-violet-outline" style="flex: none;" onclick="closeEnterpriseModal()">Cancel</button>
+          <button type="submit" class="btn-action-sm btn-violet-solid" style="flex: none; padding: 9px 16px;">Submit Inquiry</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/auth_client.js?v=1.0.0"></script>
+  <script src="/static/pricing.js?v=1.0.0"></script>
+</body>
+
+</html>

@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dakini AI — Account, Usage &amp; Subscription</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css?v=3.3.0" />
+  <style>
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: #e8e0f8;
+      border-radius: 9999px;
+      overflow: hidden;
+      margin: 10px 0 6px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #7c3aed, #a855f7);
+      border-radius: 9999px;
+      transition: width 0.3s ease;
+    }
+    .progress-fill.warn { background: linear-gradient(90deg, #d97706, #f59e0b); }
+    .progress-fill.crit { background: linear-gradient(90deg, #dc2626, #ef4444); }
+    .data-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      text-align: left;
+    }
+    .data-table th, .data-table td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border-light);
+    }
+    .data-table thead th {
+      background: var(--surface-subtle);
+      font-weight: 700;
+      color: var(--text-black);
+    }
+    .warn-strip {
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .warn-strip.warning { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+    .warn-strip.critical { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <header class="top-bar">
+      <a href="/" class="brand-group" style="text-decoration: none;">
+        <div class="brand-icon">⚡</div>
+        <div>
+          <div class="brand-title">Dakini AI — <span>Account Console</span></div>
+          <div class="brand-subtitle">Usage Dashboard, Subscription Management &amp; Profile Settings</div>
+        </div>
+      </a>
+      <div class="top-meta">
+        <a href="/" class="status-badge" style="text-decoration: none;">🔍 Scraper</a>
+        <a href="/cde" class="status-badge" style="text-decoration: none;">🧠 CDE</a>
+        <a href="/pricing" class="status-badge" style="text-decoration: none; background: var(--violet-bg);">💎 Pricing</a>
+        <a href="/api-docs" class="status-badge" style="text-decoration: none;">📘 API Limits</a>
+        <button type="button" class="status-badge" style="cursor: pointer; background: #ffffff;" onclick="dakiniLogout()">Logout</button>
+      </div>
+    </header>
+
+    <nav class="outreach-subnav" style="margin-bottom: 18px;">
+      <button id="acctTabUsage" type="button" class="outreach-subtab-btn active" onclick="switchAccountTab('usage')">📊 Usage Dashboard</button>
+      <button id="acctTabSubscription" type="button" class="outreach-subtab-btn" onclick="switchAccountTab('subscription')">💳 Subscription</button>
+      <button id="acctTabProfile" type="button" class="outreach-subtab-btn" onclick="switchAccountTab('profile')">👤 Profile &amp; History</button>
+    </nav>
+
+    <div id="accountBanner" class="status-banner" style="display: none; margin-bottom: 14px;"></div>
+
+    <!-- TAB 1: USAGE DASHBOARD -->
+    <section id="paneUsage">
+      <div id="usageWarningsContainer"></div>
+
+      <div class="metric-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+        <div class="metric-card">
+          <div class="metric-header"><span class="metric-label">Current Plan</span><div class="metric-icon-wrap">💎</div></div>
+          <div id="usagePlanName" class="metric-value" style="font-size: 24px;">...</div>
+          <div id="usagePlanStatus" style="font-size: 12px; color: var(--text-subtle); margin-top: 4px;">...</div>
+          <div class="metric-actions" style="margin-top: 12px;">
+            <a href="/pricing" class="btn-action-sm btn-violet-solid" style="text-decoration: none;">Upgrade / Compare</a>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-header"><span class="metric-label">Remaining Credits</span><div class="metric-icon-wrap">🪙</div></div>
+          <div id="usageCreditsRemaining" class="metric-value">...</div>
+          <div id="usageCreditsMeta" style="font-size: 12px; color: var(--text-subtle);">of ... monthly</div>
+          <div class="progress-track"><div id="usageCreditsBar" class="progress-fill" style="width: 0%;"></div></div>
+          <div id="usageMonthlyReset" style="font-size: 11px; color: var(--text-subtle);"></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-header"><span class="metric-label">Daily Requests</span><div class="metric-icon-wrap">📅</div></div>
+          <div id="usageDailyRequests" class="metric-value">...</div>
+          <div id="usageDailyMeta" style="font-size: 12px; color: var(--text-subtle);">used today</div>
+          <div class="progress-track"><div id="usageDailyBar" class="progress-fill" style="width: 0%;"></div></div>
+          <div id="usageDailyReset" style="font-size: 11px; color: var(--text-subtle);"></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-header"><span class="metric-label">Scraping Jobs</span><div class="metric-icon-wrap">⚙️</div></div>
+          <div id="usageJobsTotal" class="metric-value">...</div>
+          <div id="usageJobsBreakdown" style="font-size: 12px; color: var(--text-subtle); margin-top: 6px;">...</div>
+          <div id="usageJobsConcurrent" style="font-size: 11.5px; color: #5b21b6; font-weight: 700; margin-top: 6px;"></div>
+        </div>
+      </div>
+
+      <div class="outreach-two-col" style="margin-bottom: 18px;">
+        <div class="card">
+          <h3 style="font-size: 15px; font-weight: 800; margin-bottom: 10px;">Secondary Allowances</h3>
+          <div style="font-size: 13px; display: flex; flex-direction: column; gap: 10px;">
+            <div>
+              <div style="display: flex; justify-content: space-between;"><span>Daily Exports</span><strong id="usageExportsText">—</strong></div>
+              <div class="progress-track"><div id="usageExportsBar" class="progress-fill" style="width: 0%;"></div></div>
+            </div>
+            <div>
+              <div style="display: flex; justify-content: space-between;"><span>Monthly AI Requests</span><strong id="usageAiText">—</strong></div>
+              <div class="progress-track"><div id="usageAiBar" class="progress-fill" style="width: 0%;"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3 style="font-size: 15px; font-weight: 800; margin-bottom: 10px;">Active Backend Limits</h3>
+          <div id="usageLimitsGrid" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; font-size: 12.5px;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="font-size: 15px; font-weight: 800; margin-bottom: 10px;">Recent Credit Ledger</h3>
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Time (UTC)</th>
+                <th>Action</th>
+                <th>Reserved</th>
+                <th>Committed</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="usageLedgerBody">
+              <tr><td colspan="5" style="text-align: center; color: var(--text-subtle);">Loading ledger...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: SUBSCRIPTION MANAGEMENT -->
+    <section id="paneSubscription" style="display: none;">
+      <div class="card" style="margin-bottom: 18px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px;">
+          <div>
+            <h2 style="font-size: 18px; font-weight: 800;" id="subPlanTitle">Loading subscription...</h2>
+            <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px;" id="subPeriodInfo"></p>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <a href="/pricing" class="btn-action-sm btn-violet-solid" style="text-decoration: none;">Change / Upgrade Plan</a>
+            <button id="btnDowngradeFree" type="button" class="btn-action-sm btn-violet-outline" onclick="downgradeToFree()">Switch to Free</button>
+            <button id="btnCancelSub" type="button" class="btn-action-sm btn-violet-outline" style="color: #dc2626;" onclick="cancelSubscription()">Cancel</button>
+          </div>
+        </div>
+        <div id="subGatewayInfo" style="margin-top: 12px; font-size: 12.5px; color: var(--text-subtle);"></div>
+        <div style="margin-top: 10px; font-size: 12px; color: var(--text-muted); background: #faf8ff; border: 1px solid var(--violet-border); border-radius: 6px; padding: 10px 12px;">
+          <strong>Dakini AI Policies (dakini-ai.com):</strong> Payments processed in INR (₹) via Razorpay · Cancel anytime with zero lock-in (access continues through current cycle) · 14-day money-back satisfaction guarantee on initial plans · Downtime (&gt;24h) &amp; duplicate charges refunded. Billing help: <a href="mailto:support@dakini-ai.com" style="color: #6d28d9; font-weight: 700;">support@dakini-ai.com</a> (include Organization Name &amp; Transaction ID).
+        </div>
+      </div>
+
+      <div class="outreach-two-col">
+        <div class="card">
+          <h3 style="font-size: 15px; font-weight: 800; margin-bottom: 10px;">Plan Change &amp; Enterprise Requests</h3>
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Date</th><th>Target</th><th>Type</th><th>Status</th></tr></thead>
+              <tbody id="subRequestsBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h3 style="font-size: 15px; font-weight: 800; margin-bottom: 10px;">Payment Transactions</h3>
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Date</th><th>Plan</th><th>Provider</th><th>Status</th></tr></thead>
+              <tbody id="subTxBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PROFILE & SCRAPING HISTORY -->
+    <section id="paneProfile" style="display: none;">
+      <div class="outreach-two-col" style="margin-bottom: 18px;">
+        <div class="card">
+          <h3 style="font-size: 15px; font-weight: 800; margin-bottom: 12px;">Account Profile</h3>
+          <form id="profileForm" style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="form-group">
+              <label class="form-label" for="profFullName">Full Name</label>
+              <input id="profFullName" class="form-input" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Email Address</label>
+              <input id="profEmail" class="form-input" disabled />
+            </div>
+            <div style="font-size: 12.5px; color: var(--text-muted); display: flex; flex-direction: column; gap: 4px;">
+              <div><strong>Account Created:</strong> <span id="profCreatedAt">—</span></div>
+              <div><strong>Last Login:</strong> <span id="profLastLogin">—</span></div>
+              <div><strong>Role:</strong> <span id="profRole">—</span></div>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <strong>Email Status:</strong> <span id="profVerifiedBadge">—</span>
+                <button id="btnResendVerify" type="button" class="btn-action-sm btn-violet-outline" style="padding: 2px 8px; font-size: 11px; display: none;" onclick="resendEmailVerify()">Resend Verification</button>
+              </div>
+            </div>
+            <button type="submit" class="btn-action-sm btn-violet-solid" style="align-self: flex-start; padding: 9px 16px;">Save Profile</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3 style="font-size: 15px; font-weight: 800; margin-bottom: 12px;">Change Password</h3>
+          <form id="passwordForm" style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="form-group">
+              <label class="form-label" for="pwCurrent">Current Password</label>
+              <input id="pwCurrent" type="password" class="form-input" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pwNew">New Password</label>
+              <input id="pwNew" type="password" class="form-input" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pwConfirm">Confirm New Password</label>
+              <input id="pwConfirm" type="password" class="form-input" required />
+            </div>
+            <button type="submit" class="btn-action-sm btn-violet-solid" style="align-self: flex-start; padding: 9px 16px;">Update Password</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="font-size: 15px; font-weight: 800; margin-bottom: 10px;">Your Scraping Run History</h3>
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Run ID</th>
+                <th>City</th>
+                <th>Industry</th>
+                <th>Status</th>
+                <th>Validated Leads</th>
+                <th>Started (UTC)</th>
+              </tr>
+            </thead>
+            <tbody id="profileHistoryBody">
+              <tr><td colspan="6" style="text-align: center; color: var(--text-subtle);">Loading history...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/auth_client.js?v=1.0.0"></script>
+  <script src="/static/account.js?v=1.0.0"></script>
+</body>
+
+</html>

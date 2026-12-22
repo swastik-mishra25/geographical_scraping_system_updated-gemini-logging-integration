@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dakini AI — API Limits &amp; Quota Documentation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css?v=3.3.0" />
+  <style>
+    .doc-pre {
+      background: #f8fafc;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      overflow-x: auto;
+      max-height: 70vh;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <header class="top-bar">
+      <a href="/" class="brand-group" style="text-decoration: none;">
+        <div class="brand-icon">⚡</div>
+        <div>
+          <div class="brand-title">Dakini AI — <span>API Limits &amp; Documentation</span></div>
+          <div class="brand-subtitle">Verified external provider limits, internal quotas &amp; credit calculation policy</div>
+        </div>
+      </a>
+      <div class="top-meta">
+        <a href="/" class="status-badge" style="text-decoration: none;">🔍 Scraper</a>
+        <a href="/pricing" class="status-badge" style="text-decoration: none;">💎 Pricing</a>
+        <a href="/usage" class="status-badge" style="text-decoration: none;">📊 <span id="hdrCreditsText">Usage</span></a>
+        <a href="/docs" class="status-badge" style="text-decoration: none; background: var(--violet-bg);">⚡ OpenAPI Swagger ↗</a>
+        <a id="hdrLoginLink" href="/login?next=/api-docs" class="status-badge" style="text-decoration: none;">Log In</a>
+        <div id="hdrAccountNav" style="display: none; align-items: center; gap: 6px;">
+          <a href="/profile" class="status-badge" style="text-decoration: none;">👤 <span id="hdrUserName">Account</span> · <span id="hdrPlanBadge">Plan</span></a>
+        </div>
+      </div>
+    </header>
+
+    <section class="card" style="margin-bottom: 18px;">
+      <h2 style="font-size: 16px; font-weight: 800; margin-bottom: 8px;">Live Backend-Enforced Plan Limits</h2>
+      <div style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;" id="docsPlansTable">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+        <h2 style="font-size: 16px; font-weight: 800;">docs/API_LIMITS.md</h2>
+        <a href="/api/docs/api-limits.md" class="btn-action-sm btn-violet-outline" style="flex: none; text-decoration: none;" download="API_LIMITS.md">⬇ Download Markdown</a>
+      </div>
+      <pre id="apiLimitsMarkdownView" class="doc-pre">Loading docs/API_LIMITS.md...</pre>
+    </section>
+  </div>
+
+  <script src="/static/auth_client.js?v=1.0.0"></script>
+  <script>
+    (async function () {
+      function esc(s) {
+        return String(s ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+      }
+      try {
+        const pRes = await fetch("/api/plans");
+        if (pRes.ok) {
+          const d = await pRes.json();
+          const plans = d.plans || [];
+          const tbl = document.getElementById("docsPlansTable");
+          tbl.querySelector("thead").innerHTML =
+            "<tr style='background:#faf8ff;border-bottom:1px solid var(--border-light);'>" +
+            ["Plan", "Monthly Credits", "Daily Requests", "Max Results/Req", "Concurrent Jobs", "Auto-CDE/Run", "Daily Exports", "RPM"]
+              .map(h => `<th style="padding:8px 10px;text-align:left;">${h}</th>`).join("") +
+            "</tr>";
+          tbl.querySelector("tbody").innerHTML = plans.map(p =>
+            `<tr style="border-bottom:1px solid var(--border-light);">` +
+            `<td style="padding:8px 10px;font-weight:700;">${esc(p.name)}</td>` +
+            `<td style="padding:8px 10px;font-family:var(--font-mono);">${Number(p.monthly_credits).toLocaleString()}</td>` +
+            `<td style="padding:8px 10px;font-family:var(--font-mono);">${Number(p.daily_request_limit).toLocaleString()}</td>` +
+            `<td style="padding:8px 10px;font-family:var(--font-mono);">${Number(p.max_results_per_request).toLocaleString()}</td>` +
+            `<td style="padding:8px 10px;font-family:var(--font-mono);">${p.max_concurrent_jobs}</td>` +
+            `<td style="padding:8px 10px;font-family:var(--font-mono);">${p.max_cde_per_run}</td>` +
+            `<td style="padding:8px 10px;font-family:var(--font-mono);">${Number(p.max_exports_per_day).toLocaleString()}</td>` +
+            `<td style="padding:8px 10px;font-family:var(--font-mono);">${p.requests_per_minute}</td>` +
+            `</tr>`
+          ).join("");
+        }
+      } catch {}
+
+      try {
+        const mdRes = await fetch("/api/docs/api-limits.md");
+        const view = document.getElementById("apiLimitsMarkdownView");
+        view.textContent = mdRes.ok ? await mdRes.text() : "docs/API_LIMITS.md is not yet generated.";
+      } catch {
+        document.getElementById("apiLimitsMarkdownView").textContent = "Unable to load documentation.";
+      }
+    })();
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dakini AI — Account Access</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css?v=3.3.0" />
+  <style>
+    .auth-shell {
+      max-width: 480px;
+      margin: 28px auto;
+    }
+    .auth-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      box-shadow: var(--shadow-md);
+      position: relative;
+      overflow: hidden;
+    }
+    .auth-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #7c3aed, #a78bfa, #6366f1);
+    }
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      padding: 4px;
+      margin-bottom: 20px;
+    }
+    .auth-tab-btn {
+      padding: 9px 12px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      font-family: var(--font-main);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .auth-tab-btn.active {
+      background: #ffffff;
+      color: var(--text-black);
+      border-color: var(--violet-border);
+      box-shadow: 0 1px 4px var(--violet-glow);
+    }
+    .auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .auth-row-between {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+    }
+    .auth-link {
+      color: #6d28d9;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      background: none;
+      border: none;
+      font-family: var(--font-main);
+      font-size: 12.5px;
+      padding: 0;
+    }
+    .auth-link:hover {
+      text-decoration: underline;
+    }
+    .auth-hint {
+      font-size: 11.5px;
+      color: var(--text-subtle);
+      margin-top: 2px;
+    }
+    .auth-alert {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 14px;
+      display: none;
+    }
+    .auth-alert.error {
+      display: block;
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+    }
+    .auth-alert.success {
+      display: block;
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+    .auth-alert.info {
+      display: block;
+      background: #faf8ff;
+      color: #5b21b6;
+      border: 1px solid var(--violet-border);
+    }
+    .auth-footer-links {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--text-subtle);
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <header class="top-bar">
+      <a href="/" class="brand-group" style="text-decoration: none;">
+        <div class="brand-icon">⚡</div>
+        <div>
+          <div class="brand-title">Dakini AI — <span>Geographical Lead Intelligence</span></div>
+          <div class="brand-subtitle">B2B Geographical Discovery, Account Research &amp; Outreach Platform</div>
+        </div>
+      </a>
+      <div class="top-meta">
+        <a href="/pricing" class="status-badge" style="text-decoration: none;">💎 Pricing</a>
+        <a href="/api-docs" class="status-badge" style="text-decoration: none;">📘 API Limits</a>
+      </div>
+    </header>
+
+    <main class="auth-shell">
+      <div class="auth-card">
+        <div style="margin-bottom: 18px;">
+          <h1 id="authHeading" style="font-size: 21px; font-weight: 800; color: var(--text-black);">Sign in to your account</h1>
+          <p id="authSubheading" style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+            Access your private leads, scraping runs, credits, and outreach workspace.
+          </p>
+        </div>
+
+        <div id="authModeTabs" class="auth-tabs">
+          <button id="tabAuthLogin" type="button" class="auth-tab-btn active" onclick="switchAuthMode('login')">Log In</button>
+          <button id="tabAuthSignup" type="button" class="auth-tab-btn" onclick="switchAuthMode('signup')">Sign Up</button>
+        </div>
+
+        <div id="authAlert" class="auth-alert" role="alert"></div>
+
+        <!-- Login Form -->
+        <form id="loginForm" class="auth-form">
+          <div class="form-group">
+            <label class="form-label" for="loginEmail">Email Address</label>
+            <input id="loginEmail" type="email" class="form-input" placeholder="you@company.com" autocomplete="email" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="loginPassword">Password</label>
+            <input id="loginPassword" type="password" class="form-input" placeholder="Enter your password" autocomplete="current-password" required />
+          </div>
+          <div class="auth-row-between">
+            <label class="checkbox-wrap">
+              <input id="loginRememberMe" type="checkbox" />
+              <span class="checkbox-text" style="font-size: 12.5px;">Remember me (30 days)</span>
+            </label>
+            <button type="button" class="auth-link" onclick="switchAuthMode('forgot')">Forgot password?</button>
+          </div>
+          <button id="btnLoginSubmit" type="submit" class="btn-submit-scrape">Log In</button>
+        </form>
+
+        <!-- Signup Form -->
+        <form id="signupForm" class="auth-form" style="display: none;">
+          <div class="form-group">
+            <label class="form-label" for="signupFullName">Full Name</label>
+            <input id="signupFullName" type="text" class="form-input" placeholder="e.g. Ananya Rao" autocomplete="name" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="signupEmail">Email Address</label>
+            <input id="signupEmail" type="email" class="form-input" placeholder="you@company.com" autocomplete="email" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="signupPassword">Password</label>
+            <input id="signupPassword" type="password" class="form-input" placeholder="Min 8 chars, upper, lower &amp; number" autocomplete="new-password" required />
+            <div class="auth-hint">At least 8 characters with uppercase, lowercase, and a number.</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="signupConfirmPassword">Confirm Password</label>
+            <input id="signupConfirmPassword" type="password" class="form-input" placeholder="Re-enter your password" autocomplete="new-password" required />
+          </div>
+          <label class="checkbox-wrap" style="align-items: flex-start;">
+            <input id="signupTerms" type="checkbox" style="margin-top: 3px;" required />
+            <span class="checkbox-text" style="font-size: 12px;">
+              I agree to the Terms and Conditions and acceptable use policies for public-web business discovery.
+            </span>
+          </label>
+          <button id="btnSignupSubmit" type="submit" class="btn-submit-scrape">Create Free Account</button>
+        </form>
+
+        <!-- Forgot Password Form -->
+        <form id="forgotForm" class="auth-form" style="display: none;">
+          <div class="form-group">
+            <label class="form-label" for="forgotEmail">Account Email Address</label>
+            <input id="forgotEmail" type="email" class="form-input" placeholder="you@company.com" autocomplete="email" required />
+          </div>
+          <button id="btnForgotSubmit" type="submit" class="btn-submit-scrape">Send Reset Instructions</button>
+          <div class="auth-row-between" style="justify-content: center;">
+            <button type="button" class="auth-link" onclick="switchAuthMode('login')">← Back to Log In</button>
+          </div>
+        </form>
+
+        <!-- Reset Password Form -->
+        <form id="resetForm" class="auth-form" style="display: none;">
+          <div class="form-group">
+            <label class="form-label" for="resetToken">Reset Token</label>
+            <input id="resetToken" type="text" class="form-input" placeholder="Paste reset token from email" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="resetPassword">New Password</label>
+            <input id="resetPassword" type="password" class="form-input" placeholder="Min 8 chars, upper, lower &amp; number" autocomplete="new-password" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="resetConfirmPassword">Confirm New Password</label>
+            <input id="resetConfirmPassword" type="password" class="form-input" placeholder="Re-enter new password" autocomplete="new-password" required />
+          </div>
+          <button id="btnResetSubmit" type="submit" class="btn-submit-scrape">Reset Password</button>
+          <div class="auth-row-between" style="justify-content: center;">
+            <button type="button" class="auth-link" onclick="switchAuthMode('login')">← Back to Log In</button>
+          </div>
+        </form>
+
+        <!-- Verify Email Panel -->
+        <div id="verifyPanel" class="auth-form" style="display: none;">
+          <p style="font-size: 13px; color: var(--text-body);">
+            Verify your email address using the link sent to your inbox.
+          </p>
+          <button id="btnVerifyNow" type="button" class="btn-submit-scrape">Verify Email</button>
+          <div class="auth-row-between" style="justify-content: center;">
+            <button type="button" class="auth-link" onclick="switchAuthMode('login')">← Go to Log In</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="auth-footer-links">
+        <a href="/pricing" class="auth-link">View Plans &amp; Pricing</a>
+        <a href="/api-docs" class="auth-link">API Limits &amp; Docs</a>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/auth.js?v=1.0.0"></script>
+</body>
+
+</html>
