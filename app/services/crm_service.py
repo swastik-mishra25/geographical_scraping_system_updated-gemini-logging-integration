@@ -351,6 +351,8 @@ def export_leads_to_destination(
     )
 
     # Log export record to audit trail
+    dest_tenant = dest.get("tenant_id") or "default"
+    dest_owner = dest.get("owner_user_id") or ""
     log_crm_export(
         destination_id=dest.get("destination_id", destination_id or ""),
         customer_name=cust_name,
@@ -362,6 +364,8 @@ def export_leads_to_destination(
         response_summary=body,
         error_message=err,
         trigger_type=trigger_type,
+        tenant_id=dest_tenant,
+        owner_user_id=dest_owner,
         db_path=db_path,
     )
 

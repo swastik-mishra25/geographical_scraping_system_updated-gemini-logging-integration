@@ -1,9 +1,11 @@
 # Dakini AI — Complete System Documentation (Geographical Scraping & SaaS Platform)
 
-**Document Version:** `2.0` (Full Repository Audit)  
+**Document Version:** `2.1` (Full Repository Audit + Phase 1–6 L1 Hardening + Technical & Business Analysis)  
 **Verified Against Local Workspace:** `d:\geographical_scraping_system_updated-gemini-logging-integration\geographical_scraping_system_updated-gemini-logging-integration`  
-**Reference GitHub Repository:** `https://github.com/swastik-mishra25/geographical_scraping_system_updated-gemini-logging-integration` *(Note: local workspace contains additional SaaS upgrades including Supabase Auth, `dakini-ai.com` pricing, and quota enforcement; no `.git` metadata exists locally to diff remote commit SHA.)*  
-**Last Verified:** `2026-12-22`
+**Reference GitHub Repository:** `https://github.com/swastik-mishra25/geographical_scraping_system_updated-gemini-logging-integration` *(Note: local workspace contains `.git` metadata and additional SaaS upgrades including Supabase Auth, `dakini-ai.com` pricing, quota enforcement, Phase 1–6 L1 security/billing/observability hardening, `168` FastAPI HTTP-method routes, and verified `156/156` offline pytest + `8/8` CRM live E2E test runs.)*  
+**Companion Standalone Report:** [`DAKINI_AI_COMPLETE_TECHNICAL_BUSINESS_ANALYSIS.md`](./DAKINI_AI_COMPLETE_TECHNICAL_BUSINESS_ANALYSIS.md)  
+**Unmodified Pre-Update Backup:** [`COMPLETE_SYSTEM_DOCUMENTATION_BACKUP.md`](./COMPLETE_SYSTEM_DOCUMENTATION_BACKUP.md)  
+**Last Verified:** `2026-12-23`
 
 ---
 
@@ -32,6 +34,19 @@
 19. [Section 19: Testing and Validation](#section-19-testing-and-validation)
 20. [Section 20: Limitations and Future Improvements](#section-20-limitations-and-future-improvements)
 21. [Section 21: Glossary and Technical Terminology](#section-21-glossary-and-technical-terminology)
+22. [Section 22: Post-v2.0 Implementation Delta & Production Hardening Update](#section-22-post-v20-implementation-delta--production-hardening-update)
+23. [Section 23: Complete End-to-End User Workflow & Sequence Flow](#section-23-complete-end-to-end-user-workflow--sequence-flow)
+24. [Section 24: Key Users, Customer Segments & Use Cases](#section-24-key-users-customer-segments--use-cases)
+25. [Section 25: Complete Third-Party API & Integration Inventory](#section-25-complete-third-party-api--integration-inventory)
+26. [Section 26: Login, User Access Control & Security Assessment](#section-26-login-user-access-control--security-assessment)
+27. [Section 27: API Layer Validation & Data Validation Deep Dive](#section-27-api-layer-validation--data-validation-deep-dive)
+28. [Section 28: Theoretical Load Capacity, Throughput & Scalability Model](#section-28-theoretical-load-capacity-throughput--scalability-model)
+29. [Section 29: Pricing Architecture & Data Acquisition Costs (FinOps)](#section-29-pricing-architecture--data-acquisition-costs-finops)
+30. [Section 30: Profit Margin Analysis & Proposed INR Subscription Plans](#section-30-profit-margin-analysis--proposed-inr-subscription-plans)
+31. [Section 31: Competitor Analysis & Feature Comparison](#section-31-competitor-analysis--feature-comparison)
+32. [Section 32: Technical & Business Readiness Assessment](#section-32-technical--business-readiness-assessment)
+33. [Section 33: Risk Assessment & 4-Phase Engineering Roadmap](#section-33-risk-assessment--4-phase-engineering-roadmap)
+34. [Section 34: Strategic Recommendations, References & Calculation Assumptions](#section-34-strategic-recommendations-references--calculation-assumptions)
 
 ---
 
@@ -1064,3 +1079,325 @@ sequenceDiagram
 - **SSRF (Server-Side Request Forgery):** Attack where a crawler is tricked into fetching private/internal/metadata IPs; blocked by `crawl_policy.py`.
 - **WAL (Write-Ahead Logging):** SQLite journaling mode improving concurrent read/write throughput.
 - **RLS (Row Level Security):** PostgreSQL policy restricting table rows by role (`service_role` in `supabase_schema.sql`).
+
+---
+
+## Section 22: Post-v2.0 Implementation Delta & Production Hardening Update
+
+> **Preservation Note:** Sections 1–21 above are preserved verbatim from Version `2.0`. This section documents verified changes added after `2026-12-22` (Phases 1–6 L1 Launch Gate hardening & QA defect fixes) so that every architectural detail matches the current workspace on `2026-12-23`.
+
+| Area | Verified Change / Current State (`2026-12-23`) | Key Files |
+|---|---|---|
+| **Route Count** | Increased from `152` → **`168` HTTP-method routes** (added legal routes, `/metrics`, `/api/payments/checkout`, `/api/invoices*`, `/api/wallet*`, `/api/subscription/dunning`, `/api/admin/audit*`) | `app/main.py`, `app/saas_api.py` |
+| **Diagram Assets** | Created missing `docs/architecture_diagram.html` & `architecture_diagram.svg` (`test_api.py` now **9/9**) | `docs/architecture_diagram.html`, `architecture_diagram.svg` |
+| **Deployment & CI/CD** | Added multi-stage non-root `Dockerfile`, `docker-compose.yml`, `Procfile`, `render.yaml`, `.github/workflows/ci.yml` (`--cov=app`); added `gunicorn`, `psycopg[binary]`, `razorpay`, `slowapi`, `sentry-sdk[fastapi]`, `prometheus-fastapi-instrumentator`, `pytest-cov` to `requirements.txt` | `requirements.txt`, `Dockerfile`, `.github/workflows/ci.yml` |
+| **Security Middleware & Legal Routes** | Added `ProxyAwareRateLimitMiddleware` (`429` + `Retry-After`, `120/20/30` RPM), `PayloadSizeLimitMiddleware` (`5 MB` `413`), `SecurityHeadersMiddleware` (CSP/HSTS/XFO/nosniff/Referrer/Permissions), `RequestTimeoutMiddleware` (`120s`/`300s` `504`), explicit CORS via `get_cors_origins()`, and 5 legal HTML pages (`/privacy`, `/terms`, `/refund`, `/cookies`, `/acceptable-use`) | `app/services/security.py`, `app/services/legal_pages.py` |
+| **Billing, GST, Wallet & Dunning** | Live `RazorpayPaymentProvider` (lazy SDK orders + `X-Razorpay-Signature` HMAC + `PAYMENT_WEBHOOK_MAX_AGE_SECONDS=300` replay guard), GST CGST/SGST/IGST/export HTML + pure-Python PDF 1.4 invoicing (`GST_RATE_PCT=18`, `COMPANY_STATE=Karnataka`, `GST_PRICES_INCLUSIVE=true`), PAYG `credit_wallets`/`credit_topups` (`PAYG_CREDIT_UNIT_PRICE=1.0`), `dunning_events` (`(1, 3, 7)`d retry, `7`d grace) | `app/services/payment.py`, `app/services/invoices.py`, `app/services/wallet.py`, `app/services/dunning.py` |
+| **Observability & Audit Trail** | Conditional `init_sentry()` with PII/secret scrubbing, `/metrics` Prometheus `0.0.4` (optional `METRICS_TOKEN`), `LOG_FORMAT=json` stdout + `LOG_REDACT_PII=true`, SHA-256 hash-chained `audit_chain` | `app/services/observability.py`, `app/logging_config.py`, `app/services/audit_log.py` |
+| **QA & Tenant-Isolation Fixes** | Fixed `webhook_batch_pipeline.py` bugs, placeholder URL check in `supabase_client.py`, cross-tenant CRM export scoping (`tenant_id` / `owner_user_id` in `app/main.py` & `crm_service.py`), threadpool `ContextVar` logging (`scope["state"]["user"]`), added `scripts/verify_l1_launch_gate.py` | `app/services/crm_service.py`, `app/services/webhook_batch_pipeline.py`, `scripts/verify_l1_launch_gate.py` |
+| **Schema & Test Verification** | `supabase_schema.sql`: **`29` unique tables** (`62` DDL `CREATE TABLE IF NOT EXISTS` statements + RLS). Local SQLite fallback `data/dakini_discovery.db`: `761,856` bytes, `34` tables. Latest verified runs: **`156/156` offline pytest passed** + **`8/8` CRM live E2E passed** | `supabase_schema.sql`, `tests/` |
+
+*(Note: `app/config.py` code default for `GEMINI_MODEL` is `gemini-3.8-flash`; the local `.env` overrides it to `gemini-3.5-flash-lite`.)*
+
+---
+
+## Section 23: Complete End-to-End User Workflow & Sequence Flow
+
+This sequence traces the complete 27-step SaaS lifecycle across **System 1 (Geographical Lead Scraper)**, **System 2A (CDE 6-Stage LangGraph Pipeline — zero email code inside `app/cde/`)**, and **System 2B (AI Personalized Email Outreach)**, backed by **Supabase PostgreSQL** as the primary & ultimate database (with local SQLite WAL as runtime fallback when `USE_SUPABASE=false`).
+
+```mermaid
+sequenceDiagram
+    actor U as User (Browser)
+    participant FE as Frontend (Static UI / React CDE)
+    participant MW as FastAPI Middleware & Gateway
+    participant AUTH as Auth & Subscription Layer
+    participant Q as Usage / Credit Ledger
+    participant S1 as System 1 (Scraper Pipeline)
+    participant SE as Public Search (Bing/Yahoo/DDG)
+    participant WEB as Target Business Websites
+    participant GEM as Gemini REST API
+    participant DB as Supabase PG (SQLite WAL Fallback)
+    participant CRM as CSV/Excel & CRM Webhooks
+    participant S2A as System 2A (CDE LangGraph)
+    participant S2B as System 2B (Email Outreach)
+
+    U->>FE: 1. Open Dakini AI (/, /cde)
+    U->>FE: 2. Register or log in
+    FE->>MW: POST /api/auth/signup or /login
+    MW->>AUTH: 3. Verify credentials (Supabase GoTrue / scrypt) & issue HttpOnly session
+    AUTH-->>FE: Session cookie + user profile + plan summary
+    U->>FE: 4. Enter country, state, city, industry, limit, phone flag, multi-locality, batch_size, run_cde_top_n
+    FE->>MW: 5. POST /api/scrape (or /api/campaign/start)
+    MW->>MW: 6. Security headers, CORS, 5MB cap (413), IP rate limit (429), X-Request-ID, timeout (300s)
+    MW->>AUTH: 7. Pydantic validation (ScrapeRequest) + auth/plan gate check
+    AUTH->>Q: 8. Check daily req limit, RPM, concurrency, max_results, feature flags
+    Q->>DB: 9. Atomic BEGIN IMMEDIATE reserve (limit * 1 credit)
+    DB-->>Q: Reservation token
+    Q->>S1: Start run (campaign shard / sync job)
+    S1->>S1: 10. Generate up to 12 geo+industry search queries
+    par Concurrent / Batched Discovery
+        S1->>SE: 11. Fetch Bing / Yahoo India / DDG HTML/Lite (<=4s timeout)
+        SE-->>S1: Raw SERP HTML
+    end
+    S1->>S1: 12. Filter aggregators/socials, cap <=1,000 URLs
+    par Worker Pool (CRAWLER_MAX_CONCURRENCY = 24)
+        S1->>WEB: 13. Check robots.txt + SSRF guard, crawl <=3 pages/domain (depth 1, 5s timeout)
+        WEB-->>S1: HTML / JSON-LD / mailto / tel
+        S1->>GEM: 14. Structured AI extraction (10s timeout) or deterministic regex fallback
+        GEM-->>S1: JSON company, contacts, services
+    end
+    S1->>S1: 15. Classify industry vertical
+    S1->>S1: 16. Geographic verification (PIN, STD, HQ vs branch vs service-area)
+    S1->>S1: 17. Validate phone (+91/mobile/landline) & email syntax
+    S1->>S1: 18. Lead scoring (0-100) & qualification tiering
+    S1->>S1: 19. IndexedDeduplicator O(1) merge & provenance preservation
+    S1->>DB: 20. Persist leads, evidence & run telemetry (tenant-scoped)
+    opt Export / CRM Sync
+        S1->>CRM: 21. Stream webhook batches (size 10) / generate CSV or 6-sheet Excel
+        CRM-->>DB: Log tenant-scoped crm_export_logs
+    end
+    opt System 2A (Optional CDE Research)
+        S1->>S2A: 22. Queue top_n companies (Semaphore=2)
+        S2A->>GEM: 6-stage LangGraph synthesis (+ optional Tavily search)
+        GEM-->>S2A: Cited dossier, decision-makers, conflict flags, ICP score
+        S2A->>DB: Persist CDE dossiers (+ optional Client Finder scan)
+    end
+    opt System 2B (Optional AI Email Outreach)
+        S2A->>S2B: 23. Pass qualified dossier & decision-maker context
+        S2B->>GEM: Draft grounded email (1 cr/draft)
+        S2B->>U: 24. Hold for manual approval (default) -> SMTP send w/ suppression & cooldown
+    end
+    S1->>Q: 25. Idempotent settle delivered leads & refund unused/failed reservations
+    Q->>DB: Update credit_ledger & monthly_usage
+    MW-->>FE: 26. Return structured JSON response + rate-limit headers + X-Request-ID
+    FE-->>U: 27. Refresh dashboard, usage bars, leads table & CDE dossiers
+```
+
+### Interaction Summary & Execution Mode
+
+- **Sequential Path:** Middleware chain → Pydantic/quota validation → Atomic credit reservation → Query generation → Deduplication → Scoring → Credit settlement/refund → Final JSON response.
+- **Concurrent Path:** System 1 website crawling & Gemini extraction (`ThreadPoolExecutor`, `CRAWLER_MAX_CONCURRENCY=24`); System 2A CDE research (`ThreadPoolExecutor(max_workers=2)`, `Semaphore(2)`); CRM webhook flushing (`DEFAULT_WEBHOOK_BATCH_SIZE=10`).
+- **Credit Coupling (`app/services/plans.py`):** System 1 = `1 cr/delivered lead` (unused/failed auto-refunded); System 2A = `5 cr/company dossier` (flat across retries) & Client Finder = `3 cr/scan`; System 2B = `1 cr/draft`; CSV/Excel = `0 cr` (counted against daily export cap).
+
+---
+
+## Section 24: Key Users, Customer Segments & Use Cases
+
+> *Note: Reflects **target and potential** segments aligned to implemented features. No existing paying customer base is claimed.*
+
+| Customer Segment | Core Pain Point | Primary Systems Used | Business Value | Buyer Role | Est. Willingness to Pay (INR/mo) | Usage Frequency |
+|---|---|---|---|---|---|---|
+| **B2B Sales & SDR Teams** | Manual prospecting, bounced numbers, disconnected tools | System 1 + 2A + 2B | Verified local lists + grounded icebreakers | Team Lead / VP Sales | ₹4,999–₹19,999 | Daily / Weekly |
+| **Digital Marketing & Lead-Gen Agencies** | Repetitive city/locality list building + CRM handoff | System 1 (campaigns, Excel, CRM) | Repeatable regional lead pipeline | Agency Owner | ₹1,999–₹19,999 | Weekly |
+| **Growth & Acquisition Teams** | Scaling outbound in Tier-1/2/3 Indian cities affordably | System 1 + Client Finder + 2B | Lower CAC per qualified SMB lead | Head of Growth | ₹7,999–₹25,000 | Weekly / Bi-weekly |
+| **BD Analysts & Researchers** | Collecting cited company profiles across fragmented sites | System 2A (CDE dossier) | Evidence-backed account briefs | Analyst / Manager | ₹1,999–₹7,999 | Per-project / Weekly |
+| **SaaS Operators** | Monetizing scraping workflows with strict tenant isolation | Auth + Plans + Razorpay + GST | Metering, billing & audit trail built-in | Founder / Admin | Custom / Enterprise | Continuous |
+| **Enterprise RevOps** | High-volume enrichment, SLAs, CRM sync & governance | Full Platform + API + Webhooks | Governed pipeline w/ audit chain | RevOps / CTO | ₹49,999+ (Custom) | Continuous / API |
+
+- **Primary ICP:** Indian B2B digital marketing / lead-gen agencies and SMB sales teams (5–50 seats) needing INR/GST billing, `+91`/PIN-verified regional leads, and CRM-ready exports without USD per-seat enterprise software pricing.
+- **Secondary ICP:** Growth teams and BD analysts leveraging System 2A CDE dossiers.
+
+---
+
+## Section 25: Complete Third-Party API & Integration Inventory
+
+Classifications: **ACTIVE** (default runtime), **OPTIONAL** (implemented, requires env credentials), **PARTIAL** (stub/adapter missing pinned SDK), **LEGACY/INACTIVE** (referenced only in config/docs/manifest), **PLANNED** (not yet implemented).
+
+| Component / API | Purpose | Actual Implementation | Authentication | Data Exchanged | Cost Model | Status |
+|---|---|---|---|---|---|---|
+| **Bing / Yahoo India / DDG HTML** | Public web discovery | `app/services/public_web_discovery.py` | None | Queries → SERP HTML | Free (no SLA; ban/CAPTCHA risk) | **ACTIVE** |
+| **Google Gemini REST API** | Extraction, CDE, email drafting | `requests`/`httpx` `v1beta` (`app/services/extraction.py`, `app/cde/llm.py`) | `GEMINI_API_KEY` | Prompts/text → JSON/MD | `$0.30` in / `$2.50` out per 1M (`3.5 Flash-Lite`) | **ACTIVE** *(key set)* |
+| **Tavily Search API** | Optional CDE web research | `app/cde/research_providers.py` (`31` `tavily` refs across `app/`) | `TAVILY_API_KEY` | Queries → snippets/URLs | `$0.008`/cr PAYG (1k free/mo) | **OPTIONAL** |
+| **Anthropic / OpenAI** | Optional CDE LLM adapters | `app/cde/llm.py` (`1` import ref each; **not in `requirements.txt`**) | API key | Prompts → text | Pay-per-token | **PARTIAL** |
+| **LangGraph / LangChain Core** | 6-stage CDE workflow | `app/cde/supervisor.py` | Local OSS | State dict | Free (OSS) | **ACTIVE** |
+| **Supabase Auth (GoTrue)** | Primary JWT/session auth | `app/services/supabase_auth.py` | `SUPABASE_URL`, `ANON_KEY`, `SERVICE_ROLE_KEY` | Credentials/JWT → session | Free / Pro `$25/mo` | **OPTIONAL** *(creds empty locally)* |
+| **Supabase PostgreSQL / PostgREST** | **Primary & ultimate DB** (`29` unique tables, RLS) | `app/services/supabase_client.py`, `supabase_schema.sql` | `SUPABASE_KEY` / `SERVICE_ROLE_KEY` | JSON rows | Free / Pro `$25/mo` | **OPTIONAL** *(`USE_SUPABASE=false` locally)* |
+| **SQLite 3 (WAL) / SQLAlchemy** | Local runtime fallback DB | `app/services/persistence.py` | File perms | All runtime tables | Free (embedded) | **ACTIVE** *(fallback)* |
+| **Razorpay** | INR checkout + HMAC webhooks | `app/services/payment.py` (`41` refs) | `RAZORPAY_KEY_ID`/`SECRET`/`WEBHOOK_SECRET` | Paise orders / webhook events | `2% + 18% GST = 2.36%` | **OPTIONAL** *(creds empty)* |
+| **Stripe Abstraction** | Alternate webhook stub | `app/services/payment.py` (`9` refs; no SDK) | `STRIPE_*` | Webhook JSON | N/A | **PARTIAL** |
+| **SMTP** | Resets, dunning, System 2B outreach | `app/email_outreach/smtp_provider.py` (stdlib `smtplib`, `15s` timeout) | `SMTP_HOST`/`USERNAME`/`PASSWORD` | MIME emails | Provider-dependent | **OPTIONAL** *(creds empty)* |
+| **HubSpot / Zoho / Webhook** | CRM lead batch sync | `app/services/crm_service.py`, `webhook_batch_pipeline.py` | Destination token/key | Batched lead JSON (`10`/batch) | Customer CRM | **OPTIONAL** |
+| **Sentry / Prometheus** | Error tracking + `/metrics` | `app/services/observability.py` | `SENTRY_DSN`, optional `METRICS_TOKEN` | Scrubbed errors, counters | Free tier / OSS | **OPTIONAL** *(creds empty)* |
+| **FastAPI / Uvicorn / Gunicorn / Pydantic** | API & ASGI server | `app/main.py`, `Dockerfile`, `Procfile` | N/A | HTTP / JSON | Free (OSS) | **ACTIVE** |
+| **BeautifulSoup / Pandas / OpenPyXL** | Parsing & CSV/Excel | `crawler.py`, `exporter.py`, `export_db_to_excel.py` | N/A | HTML / `.csv` / `.xlsx` | Free (OSS) | **ACTIVE** |
+| **React 19 / TS / Vite / Tailwind v4** | CDE SPA (`/cde`) | `frontend/package.json` → `frontend/dist/` | N/A | JSON over `/api/cde/*` | Free (OSS) | **ACTIVE** |
+| **Overpass / Overture / SearXNG / Wikidata / SerpApi / DuckDB** | Legacy manifest/doc refs | `0` runtime calls for Overpass/SearXNG/DuckDB in `app/` | N/A | None | N/A | **LEGACY/INACTIVE** |
+| **Redis / Celery / Paid Search SLA** | Distributed queues & rate limits | Not yet present | N/A | N/A | Future vendor cost | **PLANNED** |
+
+---
+
+## Section 26: Login, User Access Control & Security Assessment
+
+### Access-Control Matrix
+
+| Role / Caller | Public & Legal | Auth API | Scrape / Export / Data | CDE & Client Finder | Email Outreach | Billing / Invoices / Wallet | Admin & Audit Chain |
+|---|---|---|---|---|---|---|---|
+| **Guest** | `200` | Login/Signup (`20` RPM) | `401` | `401` | `401` | HMAC webhook only | `401` |
+| **Free** | `200` | Own profile | Own tenant (`10/d`, `25/req`, CSV) | `1`/run; no CF | `403` | Plans / own invoices | `403` |
+| **Starter** | `200` | Own profile | +Excel, CRM, multi-locality | `5`/run + CF | `403` | Checkout, wallet, invoices | `403` |
+| **Professional** | `200` | Own profile | +Adv. filters, priority flag | `20`/run + CF | Allowed (`50/d` def.) | Checkout, wallet, invoices | `403` |
+| **Enterprise** | `200` | Own profile | Custom quotas, `365d` history | `100`/run + CF | Allowed | Custom invoicing / SLA | `403` |
+| **Admin (`AUTH_ADMIN_EMAILS`)** | `200` | Full self | Tenant-scoped / admin | Full | Full | Plan & dunning ops | `/api/admin/*` + `audit_chain` |
+
+### Controls Summary
+- **Implemented:** Password hashing (GoTrue + `hashlib.scrypt`), HttpOnly cookies, proxy-aware sliding-window rate limiter (`429` + `Retry-After`), `5 MB` payload cap (`413`), request timeout (`120s`/`300s` `504`), explicit CORS, security headers (CSP/HSTS/XFO/nosniff/Referrer/Permissions), HMAC Razorpay webhook + `300s` replay guard, SSRF/private-IP/`robots.txt` guard (`crawl_policy.py`), tenant-scoped CRM exports, SHA-256 hash-chained `audit_chain`, PII-redacted logs & Sentry scrubber, and 5 legal HTML pages.
+- **Partially Implemented:** Live Supabase Auth/RLS runtime (`USE_SUPABASE=false` locally), CSRF protection (`SameSite` + CORS; no synchronizer token on all mutations), `AUTH_COOKIE_SECURE=false` in dev `.env`.
+- **Missing / Recommended for Production:** Redis-backed distributed rate limiting, MFA/SSO, managed secret store, Cloudflare/WAF, automated backups, and CI CVE scanning (`pip-audit`/Trivy).
+
+---
+
+## Section 27: API Layer Validation & Data Validation Deep Dive
+
+- **Request Schemas (`app/models.py`):** `ScrapeRequest` enforces `limit >= 1`, `batch_size >= 1`, `run_cde_top_n` `0..100` (further capped by plan `max_results_per_request`). `CampaignStartRequest` enforces `target_limit` `10..5000` (default `250`). Oversized bodies return **`413`** before parsing.
+- **Syntactic vs. Independently Verified:**
+  - *Live checked:* Website HTTP reachability + SSRF/private-IP check.
+  - *Rule-table / syntactic only:* Indian mobile (`+91`, 10 digits) & STD/PIN prefix matching, email regex/junk filtering (no paid HLR phone ping or live SMTP mailbox verification).
+  - *Evidence-backed heuristic:* HQ vs. branch vs. service-area classification, industry vertical, CDE decision-maker citations.
+- **HTTP Status Matrix:** `400` (invalid state/param), `401` (unauthenticated), `403` (plan-locked / non-admin / quota), `404` (missing/other-tenant resource), `413` (`>5 MB`), `422` (Pydantic error), `429` (`rate_limit_exceeded` + `Retry-After`), `500` (unhandled exception w/ `X-Request-ID`), `503` (unconfigured external provider), `504` (`120s`/`300s` timeout).
+
+---
+
+## Section 28: Theoretical Load Capacity, Throughput & Scalability Model
+
+> **All figures below are modeled theoretical estimates derived from source constants — NOT benchmarked results.** Never load-test live search engines or third-party websites.
+
+- **Key Formulas (`app/config.py`):**
+  - $T_{\text{site}} = 3 \times (1.8 + 0.05) + 0.65 \times 1.4 = \mathbf{6.46\text{ s}}$
+  - Raw throughput (`CRAWLER_MAX_CONCURRENCY=24`): $24 / 6.46 = \mathbf{3.72\text{ cand/s}}$ (**13,375 cand/hr**)
+  - Funnel yield $Y_{\text{final}} = 0.72 \times 0.78 \times 0.85 \times 0.68 = \mathbf{32.5\%}$ (`3.08` candidate URLs per qualified lead)
+  - Raw qualified leads/hr: **~4,341** | Search-throttled steady state (`×0.40`): **~1,737 leads/hr** (**~13,893 per 8-hr day**; **~416,781 per 30-day active month**)
+  - CDE (`Semaphore(2)`, ~32s/company): **~225 dossiers/hr** | Email Outreach: **`50 msgs/day`** default (`2s` inter-send delay)
+
+| Scenario (Single-Node) | Concurrent Users | Target Leads / User | Total Leads | Candidates Needed | Est. Completion Time | Leads in 30 Min |
+|---|---:|---:|---:|---:|---:|---:|
+| **Small** | 1 | 25 | 25 | 77 | **0.8 min** | 25 |
+| **Medium** | 5 | 50 | 250 | 770 | **6.5 min** | 250 |
+| **Heavy** | 20 | 100 | 2,000 | 6,161 | **67.8 min** *(>300s HTTP cap)* | ~885 |
+| **Enterprise** | 50 | 100 | 5,000 | 15,403 | **264.8 min (~4.4 hrs)** | ~566 |
+| **Large Scale** | 100 | 100 | 10,000 | 30,807 | **848.4 min (~14.1 hrs)** | ~353 |
+
+- **Storage Model:** `10.0 KB`/lead (`3.5 KB` core + `6.5 KB` evidence) → `10k` leads = **97.7 MB**, `100k` = **976.6 MB**, `1M` = **9.537 GB** *(exceeds Supabase Pro 8 GB included DB)*. `10k` CDE dossiers (`45 KB` each) = **0.429 GB**.
+- **Scaling Path:** `1–10` users (1× container + live Supabase Pro) → `10–50` users (Redis + Celery/ARQ + official Search API) → `50–100` users (autoscaled API pods + worker pool + PG replica + S3/R2 exports) → `500+` users (multi-region priority queues + partitioning).
+
+---
+
+## Section 29: Pricing Architecture & Data Acquisition Costs (FinOps)
+
+- **Official Vendor Baseline (`2026-12-23`, FX assumption **`1 USD = ₹86.00`**):**
+  - Gemini 3.5 Flash-Lite: `$0.30`/1M in (`₹25.80`), `$2.50`/1M out (`₹215.00`)
+  - Tavily PAYG: `$0.008`/cr (`₹0.69`/cr)
+  - Razorpay India: `2% + 18% GST on fee = 2.36%` effective
+  - Supabase Pro: `$25/mo` (`₹2,150/mo`) + assumed prod VPS (`₹2,150/mo`) = **`₹4,300/mo` fixed infra baseline** *(excl. salaries, CAC, support, legal, taxes)*
+  - Direct infra share: `₹0.015`/candidate; Retry/failure buffer: **`+12%`** on AI tokens.
+
+| Operation | Gemini (+12% retry) | Optional Tavily | Infra | Total Direct Cost | Credits | Cost / Credit |
+|---|---:|---:|---:|---:|---:|---:|
+| **1 Candidate** (`65%` AI share) | ₹0.0886 | ₹0.00 | ₹0.0150 | **₹0.1036** | — | — |
+| **1 Qualified Lead** (`÷ 32.5%`) | ₹0.2729 | ₹0.00 | ₹0.0462 | **₹0.3191** | `1 cr` | **₹0.319** |
+| **1 CDE Dossier (No Tavily)** | ₹2.13 | ₹0.00 | ₹0.25 | **₹2.38** | `5 cr` | **₹0.477** |
+| **1 CDE Dossier (With Tavily, 6 cr)** | ₹2.13 | ₹4.13 | ₹0.25 | **₹6.51** | `5 cr` | **₹1.302** |
+| **1 Client Finder Scan** | ₹1.01 | ₹0.00 | ₹0.15 | **₹1.16** | `3 cr` | **₹0.386** |
+| **1 AI Email Draft** | ₹0.17 | ₹0.00 | ₹0.05 | **₹0.22** | `1 cr` | **₹0.222** |
+
+| Candidate Volume | Est. Qual Leads | AI Cost | Infra | Total Direct Cost (`₹`) |
+|---:|---:|---:|---:|---:|
+| `100` | ~32 | ₹8.86 | ₹1.50 | **₹10.36** |
+| `500` | ~162 | ₹44.30 | ₹7.50 | **₹51.80** |
+| `1,000` | ~325 | ₹88.59 | ₹15.00 | **₹103.59** |
+| `5,000` | ~1,623 | ₹442.95 | ₹75.00 | **₹517.95** |
+| `10,000` | ~3,246 | ₹885.90 | ₹150.00 | **₹1,035.90** |
+
+---
+
+## Section 30: Profit Margin Analysis & Proposed INR Subscription Plans
+
+Formula (`+15%` API headroom + `2.36%` Razorpay fee):
+$$\text{Price} = \frac{\text{Direct Cost} \times 1.15}{1 - 0.0236 - \text{Target GM}}$$
+
+| Target Gross Margin | Scrape-Only `1,000` Leads (`₹`) | Per Lead (`₹`) | Blended `1,000` Credits w/ Tavily (`₹`) | Per Credit (`₹`) |
+|---:|---:|---:|---:|---:|
+| **50%** | ₹770.35 | ₹0.77 | ₹1,356.24 | ₹1.36 |
+| **60%** | ₹975.02 | ₹0.98 | ₹1,716.56 | ₹1.72 |
+| **70%** | ₹1,327.77 | ₹1.33 | ₹2,337.61 | ₹2.34 |
+| **80%** | ₹2,080.48 | ₹2.08 | ₹3,662.78 | ₹3.66 |
+
+> **Margin Warning (`app/services/wallet.py`):** Default `PAYG_CREDIT_UNIT_PRICE=1.0` (`₹1.00/cr`) produces only **`33.0%` GM** on a 100% Tavily-heavy mix (`56.8%` without Tavily). Raise PAYG floor to **`₹1.98–₹2.20/cr`** OR price Tavily-backed CDE runs at **`10 credits/dossier`**.
+
+| Proposed Plan | Monthly (ex-GST / incl. 18% GST) | Annual (-20%) | Credits | Daily / Conc. | Var. Cost (`100%`, T / noT) | RZP Fee | GM (`100%` T / noT) | GM (`65%` Avg, T) | Break-Even Subs (`₹4,300` infra) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Free** | ₹0 | ₹0 | 100 | 10 / 1 | ₹64.61 / ₹40.88 | ₹0 | CAC subsidy | CAC subsidy | — |
+| **Starter** | **₹1,999** (₹2,359) | ₹19,190/yr | 1,000 | 50 / 2 | ₹646.11 / ₹408.75 | ₹47.18 | **65.3% / 77.2%** | **76.6%** | **4** |
+| **Professional** | **₹7,999** (₹9,439) | ₹76,790/yr | 5,000 | 250 / 5 | ₹3,230.57 / ₹2,043.77 | ₹188.78 | **57.3% / 72.1%** | **71.4%** | **1** |
+| **Business** | **₹19,999** (₹23,599) | ₹191,990/yr | 15,000 | 750 / 10 | ₹9,691.72 / ₹6,131.32 | ₹471.98 | **49.2% / 67.0%** | **66.1%** | **1** |
+| **Enterprise** | **₹49,999** (₹58,999) | ₹479,990/yr | 40,000 | 2,000 / 20 | ₹25,844.60 / ₹16,350.20 | ₹1,179.98 | **45.9% / 64.9%** | **64.0%** | **1** |
+
+*(Gross Margin excludes unverified fixed overheads: salaries, sales/marketing CAC, support, legal/CA compliance, and taxes.)*
+
+---
+
+## Section 31: Competitor Analysis & Feature Comparison
+
+*Pricing checked `2026-12-23` (FX `1 USD = ₹86.00`).*
+
+- **Apollo.io:** Free, Basic `$49/mo` ann (`$65` mo), Pro `$79/mo` ann (`$99` mo) per seat (`₹4,214–₹8,514`). Global B2B DB + sequences; weaker India hyper-local SMB depth.
+- **Clay:** Flex `$50`, Launch `$185` (`$167` ann), Growth `$495` (`$446` ann). 75+ waterfall providers + AI research; steep cost & learning curve for SMBs.
+- **Outscraper:** `$3/1k` Google Maps places + `$3/1k` emails/contacts (`~₹516/1k` combined). Cheap raw data; no 6-stage CDE, outreach, or INR/GST SaaS.
+- **Bright Data:** Google Maps Scraper `$1.50/1k` records (`~₹129/1k`). Enterprise proxy SLA; developer infra only.
+- **Hunter.io:** Starter `$49` (`$34` ann), Growth `$149`, Scale `$299` pooled. Strong email verification; no geo discovery or CDE.
+- **Lusha:** Starter `~$49.90`, Pro `~$69.90`, Premium `~$399.90`/seat. Verified direct dials; costly per lead for bulk regional lists.
+
+*(Full 17-row Feature Comparison Matrix comparing Dakini AI vs. all 6 competitors is included in [`DAKINI_AI_COMPLETE_TECHNICAL_BUSINESS_ANALYSIS.md`](./DAKINI_AI_COMPLETE_TECHNICAL_BUSINESS_ANALYSIS.md#112-17-row-feature-comparison-matrix).)*
+
+---
+
+## Section 32: Technical & Business Readiness Assessment
+
+| Domain | Technical Readiness | Business Readiness | Key Justification |
+|---|---|---|---|
+| **Core Architecture / Backend / AI** | **Production Ready** | **Partially Ready** | Clean 2-system modularity, `168` routes, Gemini + regex fallback; needs `12/13` remaining industries activated |
+| **Database & Auth** | **Partially Ready** | **Partially Ready** | `supabase_schema.sql` (`29` unique tables, RLS) & GoTrue code complete; live creds unset (`USE_SUPABASE=false`) |
+| **Security & Observability** | **Partially Ready** | **Partially Ready** | Strong app-layer controls (`429`/`413`/`CSP`/`HMAC`/`audit_chain`); missing Redis RL, MFA, live Sentry & CVE CI |
+| **Pricing & Payments** | **Partially Ready** | **Needs Improvement** | Razorpay + GST PDF + wallet + dunning wired; `PLAN_STARTER/PRO` unset & `PAYG=₹1.00/cr` risk; **0 live payments verified** |
+| **Reliability & Scalability** | **Needs Improvement** | **Needs Improvement** | Public HTML search volatility, fixed retries, single-node SQLite lock past ~20 heavy users |
+| **Testing & Deployment Config** | **Production Ready** *(offline)* | **Not Verified** *(live)* | `156/156` pytest + `8/8` CRM E2E + Docker/CI ready; live staging smoke & load benchmarks pending |
+
+---
+
+## Section 33: Risk Assessment & 4-Phase Engineering Roadmap
+
+- **Top Risks:** **R1 (Critical):** Public HTML search bans/DOM breakage → add Tavily/Brave/SerpApi adapter. **R2 (Critical):** Tavily CDE margin erosion at `5 cr`/`₹1.00` PAYG → raise PAYG to `₹1.98–₹2.20/cr` or `10 cr/dossier`. **R3 (High):** SQLite lock & in-memory state → cut over to live **Supabase PostgreSQL** + Redis. **R4 (Critical pre-launch):** Empty prod secrets / `AUTH_COOKIE_SECURE=false` → enforce `scripts/verify_l1_launch_gate.py`. **R5 (High):** Legal/GSTIN/DPDP placeholders. **R6 (High):** Email deliverability/warmup. **R7 (High):** `300s` HTTP timeout on `>20`-user scrapes. **R8 (Medium):** Only `1/13` industries active.
+- **4-Phase Roadmap:**
+  1. **Phase 1 (Weeks 1–3, P0):** Live Supabase/Razorpay/SMTP/Sentry/GSTIN cutover, `AUTH_COOKIE_SECURE=true`, launch gate pass, margin-safe INR pricing & PAYG floor fix.
+  2. **Phase 2 (Weeks 4–8, P1):** Redis + Celery/ARQ async queue, SLA-backed Search API adapter, jittered exponential backoff w/ `Retry-After`, synthetic load tests & `pip-audit`/Trivy CI.
+  3. **Phase 3 (Weeks 9–12, P1):** Activate top 5–8 Indian B2B industry presets, guided onboarding wizard, annual billing toggle & usage alerts.
+  4. **Phase 4 (Months 4–6, P2):** Live SMTP/MX & HLR phone verification, HubSpot/Zoho OAuth, global country validation, token-level cost guardrails.
+
+---
+
+## Section 34: Strategic Recommendations, References & Calculation Assumptions
+
+### Strategic Recommendations
+1. Focus initial GTM on **Indian B2B agencies & SMB sales teams** needing `+91`/PIN-verified regional leads with INR/GST billing — avoid competing head-on with Apollo's US/EU enterprise database first.
+2. Protect unit economics **before** activating Razorpay live charges (re-price Tavily CDE or raise `PAYG_CREDIT_UNIT_PRICE` ≥ `₹1.98/cr`).
+3. Maintain strict metered quotas and move heavy scrapes (`>50` leads) to async background jobs.
+4. Pair public search fallback with one official SLA-backed Search API for paid tiers.
+5. Market **System 2A / 2B governance separation** (zero auto-send in `app/cde/`, mandatory approval + permanent suppression) as an enterprise trust advantage.
+
+### Official References (Verified `2026-12-23`)
+- Google Gemini API Pricing: `https://ai.google.dev/gemini-api/docs/pricing`
+- Razorpay India Pricing: `https://razorpay.com/pricing/`
+- Supabase Pricing: `https://supabase.com/pricing`
+- Tavily API Pricing: `https://tavily.com/pricing`
+- Apollo.io Pricing: `https://www.apollo.io/pricing`
+- Clay Pricing: `https://www.clay.com/pricing`
+- Outscraper Pricing: `https://outscraper.com/pricing/`
+- Bright Data Web Scraper Pricing: `https://brightdata.com/pricing/web-scraper`
+- Hunter.io Pricing: `https://hunter.io/pricing`
+- Lusha Pricing: `https://www.lusha.com/pricing/`
+- Dakini AI Reference Pricing: `https://dakini-ai.com/`
+
+### Key Calculation Assumptions
+- **FX:** `1 USD = ₹86.00` *(modeling assumption)*.
+- **Throughput:** `T_site = 6.46s`, `Y_final = 32.5%`, `AI_SHARE = 65%`, public-SERP throttle `×0.40` *(theoretical, not benchmarked)*.
+- **Costs:** `+12%` retry buffer on Gemini tokens, `+15%` API headroom, blended credit mix (`55%` scrape / `25%` CDE / `10%` CF / `10%` email), fixed infra baseline `₹4,300/mo` *(excl. salaries, CAC, support, legal, CA, taxes)*.
+
