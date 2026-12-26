@@ -380,6 +380,33 @@ def home():
     )
 
 
+@app.get("/home", include_in_schema=False)
+@app.get("/landing", include_in_schema=False)
+def public_landing_page():
+    """Serve the public-facing SaaS marketing homepage."""
+    return FileResponse(
+        STATIC_DIR / "landing.html",
+        headers={
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+            "Expires": "0",
+        },
+    )
+
+
+@app.get("/about", include_in_schema=False)
+def public_about_page():
+    """Serve the public About Dakini AI page."""
+    return FileResponse(
+        STATIC_DIR / "about.html",
+        headers={
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+            "Expires": "0",
+        },
+    )
+
+
 @app.get("/login", include_in_schema=False)
 @app.get("/signup", include_in_schema=False)
 @app.get("/register", include_in_schema=False)

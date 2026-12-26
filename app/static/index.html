@@ -5,6 +5,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Geographical Lead Scraping POC</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
 
   <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,7 +15,7 @@
     rel="stylesheet">
 
   <!-- Production Modular Stylesheet -->
-  <link rel="stylesheet" href="/static/styles.css?v=3.2.2" />
+  <link rel="stylesheet" href="/static/styles.css?v=3.4.0" />
 </head>
 
 <body>
@@ -30,36 +31,39 @@
         </div>
       </div>
       <div class="top-meta">
-        <a href="/pricing" class="status-badge" style="text-decoration: none;">💎 Pricing</a>
-        <a href="/credits" class="status-badge" style="text-decoration: none; background: #faf8ff;">🪙 Buy Credits</a>
-        <a href="/usage" class="status-badge" style="text-decoration: none;">📊 <span id="hdrCreditsText">Usage</span></a>
-        <button id="btnHeaderNotifs" type="button" class="status-badge" style="cursor: pointer; background: #fff;" onclick="toggleNotificationsPopover()" title="Notifications">
-          🔔 <span id="hdrNotifCount">0</span>
-        </button>
-        <a href="/help" class="status-badge" style="text-decoration: none;">❓ Help</a>
-        <a href="/api-docs" class="status-badge" style="text-decoration: none;">📘 API Limits</a>
-        <button id="btnHeaderEnvSettings" type="button" class="status-badge" style="cursor: pointer; background: var(--surface-subtle);" onclick="openEnvSettingsModal('ai')" title="Configure .env API Keys, Gemini AI &amp; SMTP">
-          ⚙️ .env Config (<span id="hdrGeminiStatusText">Checking...</span>)
-        </button>
-        <button id="btnHeaderEmailOutreach" type="button" class="status-badge" style="cursor: pointer; background: var(--violet-bg);" onclick="switchMainWorkspace('outreach')">
-          ✉️ Email Outreach (<span id="emailHeaderCampaignCount">0</span>)
-        </button>
-        <a href="/cde" class="status-badge" style="text-decoration: none; background: var(--violet-btn); border-color: var(--violet-btn-hover);" title="Open Multi-Agent Customer Discovery Engine">
-          🧠 CDE Workbench (<span id="cdePendingBadge">0</span>) ↗
-        </a>
         <div class="status-badge">
           <span id="systemLiveDot" class="pulse-dot"></span>
           <span id="systemLiveText">Engine Online</span>
         </div>
+        <button id="btnHeaderNotifs" type="button" class="status-badge" style="cursor: pointer; background: #fff;" onclick="toggleNotificationsPopover()" title="Notifications">
+          <span>🔔</span><span id="hdrNotifCount">0</span>
+        </button>
         <a id="hdrLoginLink" href="/login" class="status-badge" style="display: none; text-decoration: none; background: var(--violet-btn);">Log In</a>
-        <div id="hdrAccountNav" style="display: none; align-items: center; gap: 6px;">
+        <div id="hdrAccountNav" style="display: none; align-items: center; gap: 8px; flex-wrap: nowrap;">
           <a href="/profile" class="status-badge" style="text-decoration: none; background: #faf8ff;" title="Account profile &amp; subscription">
-            👤 <span id="hdrUserName">Account</span> · <span id="hdrPlanBadge" style="color: #6d28d9;">Plan</span>
+            <span>👤</span><span id="hdrUserName">Account</span><span>·</span><span id="hdrPlanBadge" style="color: #6d28d9;">Plan</span>
           </a>
           <button id="btnHeaderLogout" type="button" class="status-badge" style="cursor: pointer; background: #ffffff;" onclick="dakiniLogout()" title="Log out">
             Logout
           </button>
         </div>
+      </div>
+      <div class="top-nav-row" aria-label="Dashboard Navigation">
+        <a href="/home" class="status-badge" style="text-decoration: none; background: #ffffff;"><span>🌐</span><span>Website</span></a>
+        <a href="/pricing" class="status-badge" style="text-decoration: none; background: #ffffff;"><span>💎</span><span>Pricing</span></a>
+        <a href="/credits" class="status-badge" style="text-decoration: none; background: #faf8ff;"><span>🪙</span><span>Buy Credits</span></a>
+        <a href="/usage" class="status-badge" style="text-decoration: none;"><span>📊</span><span id="hdrCreditsText">Usage</span></a>
+        <a href="/help" class="status-badge" style="text-decoration: none; background: #ffffff;"><span>❓</span><span>Help</span></a>
+        <a href="/api-docs" class="status-badge" style="text-decoration: none; background: #ffffff;"><span>📘</span><span>API Limits</span></a>
+        <button id="btnHeaderEnvSettings" type="button" class="status-badge" style="cursor: pointer; background: var(--surface-subtle);" onclick="openEnvSettingsModal('ai')" title="Configure .env API Keys, Gemini AI &amp; SMTP">
+          <span>⚙️</span><span class="count-inline">.env Config (<span id="hdrGeminiStatusText">Checking...</span>)</span>
+        </button>
+        <button id="btnHeaderEmailOutreach" type="button" class="status-badge" style="cursor: pointer; background: var(--violet-bg);" onclick="switchMainWorkspace('outreach')">
+          <span>✉️</span><span class="count-inline">Email Outreach (<span id="emailHeaderCampaignCount">0</span>)</span>
+        </button>
+        <a href="/cde" class="status-badge" style="text-decoration: none; background: var(--violet-btn); border-color: var(--violet-btn-hover);" title="Open Multi-Agent Customer Discovery Engine">
+          <span>🧠</span><span class="count-inline">CDE Workbench (<span id="cdePendingBadge">0</span>) ↗</span>
+        </a>
       </div>
     </header>
 

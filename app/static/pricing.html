@@ -5,12 +5,14 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Dakini AI — Pricing &amp; Subscription Plans</title>
+  <meta name="description" content="Explore Dakini AI credit-based lead discovery plans, quotas, and pay-as-you-go credit packages." />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
     href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="/static/styles.css?v=3.3.0" />
+  <link rel="stylesheet" href="/static/styles.css?v=3.4.0" />
   <style>
     .pricing-hero {
       text-align: center;
@@ -155,8 +157,12 @@
         </div>
       </a>
       <div class="top-meta">
+        <a href="/home" class="status-badge" style="text-decoration: none;">🏠 Home</a>
+        <a href="/about" class="status-badge" style="text-decoration: none;">ℹ️ About</a>
+        <a href="/credits" class="status-badge" style="text-decoration: none; background: #faf8ff;">🪙 Buy Credits</a>
         <a href="/" class="status-badge" style="text-decoration: none;">🔍 Scraper</a>
         <a href="/usage" class="status-badge" style="text-decoration: none;">📊 <span id="hdrCreditsText">Usage</span></a>
+        <a href="/help" class="status-badge" style="text-decoration: none;">❓ FAQ</a>
         <a href="/api-docs" class="status-badge" style="text-decoration: none;">📘 API Limits</a>
         <a id="hdrLoginLink" href="/login?next=/pricing" class="status-badge" style="text-decoration: none; background: var(--violet-btn);">Log In / Sign Up</a>
         <div id="hdrAccountNav" style="display: none; align-items: center; gap: 6px;">
@@ -249,7 +255,18 @@
     </div>
   </div>
 
-  <script src="/static/auth_client.js?v=1.0.0"></script>
+  <footer style="max-width:1360px;margin:28px auto 16px;padding:16px 20px;border-top:1px solid var(--border-light);display:flex;justify-content:center;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text-subtle);">
+    <a href="/home" style="color:#6d28d9;text-decoration:none;font-weight:600;">Home</a>
+    <a href="/about" style="color:#6d28d9;text-decoration:none;font-weight:600;">About</a>
+    <a href="/credits" style="color:#6d28d9;text-decoration:none;font-weight:600;">Buy Credits</a>
+    <a href="/terms" style="color:#6d28d9;text-decoration:none;font-weight:600;">Terms of Service</a>
+    <a href="/privacy" style="color:#6d28d9;text-decoration:none;font-weight:600;">Privacy Policy</a>
+    <a href="/refund" style="color:#6d28d9;text-decoration:none;font-weight:600;">Refund Policy</a>
+    <a href="/billing-policy" style="color:#6d28d9;text-decoration:none;font-weight:600;">Credits &amp; Billing Policy</a>
+    <a href="/help" style="color:#6d28d9;text-decoration:none;font-weight:600;">Support &amp; FAQ</a>
+  </footer>
+
+  <script src="/static/auth_client.js?v=1.1.0"></script>
   <script src="/static/pricing.js?v=1.0.0"></script>
 </body>
 

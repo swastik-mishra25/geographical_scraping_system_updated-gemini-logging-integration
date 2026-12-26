@@ -4,155 +4,90 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Dakini AI — Account Access</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
-    rel="stylesheet">
+  <title>Dakini AI — Login &amp; Sign Up</title>
+  <meta name="description" content="Sign in or create your Dakini AI account to discover verified regional B2B leads, preview masked contacts, and manage exports." />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css?v=3.3.0" />
+  <link rel="stylesheet" href="/static/site.css?v=1.0.0" />
   <style>
-    .auth-shell {
-      max-width: 480px;
-      margin: 28px auto;
-    }
+    body { padding: 0; background: #f8fafc; }
     .auth-card {
-      background: var(--surface-card);
-      border: 1px solid var(--border-light);
-      border-radius: var(--radius-lg);
-      padding: 28px;
-      box-shadow: var(--shadow-md);
-      position: relative;
-      overflow: hidden;
+      background: #fff; border: 1px solid var(--border); border-radius: var(--radius-lg);
+      padding: 28px; box-shadow: var(--shadow-sm); position: relative; overflow: hidden;
     }
     .auth-card::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 4px;
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px;
       background: linear-gradient(90deg, #7c3aed, #a78bfa, #6366f1);
     }
     .auth-tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-      background: var(--surface-subtle);
-      border: 1px solid var(--border-light);
-      border-radius: var(--radius-sm);
-      padding: 4px;
-      margin-bottom: 20px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 8px;
+      padding: 4px; margin-bottom: 18px;
     }
     .auth-tab-btn {
-      padding: 9px 12px;
-      border-radius: 6px;
-      border: 1px solid transparent;
-      background: transparent;
-      font-family: var(--font-main);
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--text-muted);
-      cursor: pointer;
+      padding: 9px 12px; border-radius: 6px; border: 1px solid transparent;
+      background: transparent; font-family: var(--font-sans); font-size: 13px; font-weight: 700;
+      color: var(--muted); cursor: pointer;
     }
-    .auth-tab-btn.active {
-      background: #ffffff;
-      color: var(--text-black);
-      border-color: var(--violet-border);
-      box-shadow: 0 1px 4px var(--violet-glow);
-    }
-    .auth-form {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-    .auth-row-between {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      font-size: 12.5px;
-    }
-    .auth-link {
-      color: #6d28d9;
-      font-weight: 700;
-      text-decoration: none;
-      cursor: pointer;
-      background: none;
-      border: none;
-      font-family: var(--font-main);
-      font-size: 12.5px;
-      padding: 0;
-    }
-    .auth-link:hover {
-      text-decoration: underline;
-    }
-    .auth-hint {
-      font-size: 11.5px;
-      color: var(--text-subtle);
-      margin-top: 2px;
-    }
-    .auth-alert {
-      padding: 10px 12px;
-      border-radius: var(--radius-sm);
-      font-size: 12.5px;
-      font-weight: 600;
-      margin-bottom: 14px;
-      display: none;
-    }
-    .auth-alert.error {
-      display: block;
-      background: #fef2f2;
-      color: #991b1b;
-      border: 1px solid #fecaca;
-    }
-    .auth-alert.success {
-      display: block;
-      background: #ecfdf5;
-      color: #065f46;
-      border: 1px solid #a7f3d0;
-    }
-    .auth-alert.info {
-      display: block;
-      background: #faf8ff;
-      color: #5b21b6;
-      border: 1px solid var(--violet-border);
-    }
-    .auth-footer-links {
-      margin-top: 18px;
-      text-align: center;
-      font-size: 12.5px;
-      color: var(--text-subtle);
-      display: flex;
-      justify-content: center;
-      gap: 16px;
-      flex-wrap: wrap;
-    }
+    .auth-tab-btn.active { background: #fff; color: var(--ink); border-color: var(--violet-border); box-shadow: 0 1px 4px rgba(124,58,237,0.12); }
+    .auth-form { display: flex; flex-direction: column; gap: 13px; }
+    .auth-row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; }
+    .auth-link { color: #6d28d9; font-weight: 700; text-decoration: none; cursor: pointer; background: none; border: none; font-family: var(--font-sans); font-size: 12.5px; padding: 0; }
+    .auth-link:hover { text-decoration: underline; }
+    .auth-hint { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .auth-alert { padding: 10px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 600; margin-bottom: 14px; display: none; }
+    .auth-alert.error { display: block; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .auth-alert.success { display: block; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    .auth-alert.info { display: block; background: #faf8ff; color: #5b21b6; border: 1px solid var(--violet-border); }
+    .auth-footer-links { margin-top: 16px; text-align: center; font-size: 12px; display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
   </style>
 </head>
 
 <body>
-  <div class="container">
-    <header class="top-bar">
-      <a href="/" class="brand-group" style="text-decoration: none;">
-        <div class="brand-icon">⚡</div>
-        <div>
-          <div class="brand-title">Dakini AI — <span>Geographical Lead Intelligence</span></div>
-          <div class="brand-subtitle">B2B Geographical Discovery, Account Research &amp; Outreach Platform</div>
-        </div>
-      </a>
-      <div class="top-meta">
-        <a href="/pricing" class="status-badge" style="text-decoration: none;">💎 Pricing</a>
-        <a href="/api-docs" class="status-badge" style="text-decoration: none;">📘 API Limits</a>
+  <header class="site-nav" id="siteNav">
+    <div class="site-nav-inner">
+      <a href="/home" class="site-brand"><img src="/static/favicon.svg" alt="Dakini AI logo" />Dakini AI</a>
+      <button type="button" class="mobile-toggle" aria-label="Toggle menu" onclick="document.getElementById('siteNav').classList.toggle('open')">☰</button>
+      <ul class="site-links">
+        <li><a href="/home">Home</a></li>
+        <li><a href="/home#features">Features</a></li>
+        <li><a href="/about">About</a></li>
+        <li><a href="/pricing">Pricing</a></li>
+        <li><a href="/help">FAQ</a></li>
+      </ul>
+      <div class="site-actions">
+        <a href="/pricing" class="btn btn-outline">View Plans</a>
+        <a href="/home" class="btn btn-primary">← Back to Website</a>
       </div>
-    </header>
+    </div>
+  </header>
 
-    <main class="auth-shell">
+  <main class="site-wrap">
+    <div class="auth-split">
+      <aside class="auth-aside">
+        <div>
+          <span class="hero-eyebrow">Geographical Lead Intelligence</span>
+          <h2>Discover verified regional B2B leads in minutes</h2>
+          <ul>
+            <li>✓ Search by country, state, city, industry, keywords &amp; size</li>
+            <li>✓ Preview masked emails &amp; phones before spending credits</li>
+            <li>✓ 100-point lead scoring with auditable website evidence</li>
+            <li>✓ Save lists, flag bad leads, export CSV/Excel or sync CRM</li>
+            <li>✓ Automatic refunds on unused or failed search reservations</li>
+          </ul>
+        </div>
+        <div style="font-size: 12.5px; color: #94a3b8; border-top: 1px solid rgba(148,163,184,0.2); padding-top: 14px;">
+          Protected by Supabase Auth, HttpOnly sessions &amp; tenant-isolated workspaces.
+        </div>
+      </aside>
+
       <div class="auth-card">
-        <div style="margin-bottom: 18px;">
-          <h1 id="authHeading" style="font-size: 21px; font-weight: 800; color: var(--text-black);">Sign in to your account</h1>
-          <p id="authSubheading" style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+        <div style="margin-bottom: 16px;">
+          <h1 id="authHeading" style="font-size: 21px; font-weight: 800; color: var(--ink);">Sign in to your account</h1>
+          <p id="authSubheading" style="font-size: 13px; color: var(--muted); margin-top: 4px;">
             Access your private leads, scraping runs, credits, and outreach workspace.
           </p>
         </div>
@@ -172,7 +107,10 @@
           </div>
           <div class="form-group">
             <label class="form-label" for="loginPassword">Password</label>
-            <input id="loginPassword" type="password" class="form-input" placeholder="Enter your password" autocomplete="current-password" required />
+            <div class="pw-wrap">
+              <input id="loginPassword" type="password" class="form-input" placeholder="Enter your password" autocomplete="current-password" style="padding-right: 54px;" required />
+              <button type="button" class="pw-toggle" aria-label="Show or hide password" onclick="togglePw('loginPassword', this)">Show</button>
+            </div>
           </div>
           <div class="auth-row-between">
             <label class="checkbox-wrap">
@@ -182,6 +120,9 @@
             <button type="button" class="auth-link" onclick="switchAuthMode('forgot')">Forgot password?</button>
           </div>
           <button id="btnLoginSubmit" type="submit" class="btn-submit-scrape">Log In</button>
+          <div style="text-align:center;font-size:11.5px;color:var(--muted);">or</div>
+          <a href="/api/auth/oauth/google" class="btn btn-outline" style="width:100%;font-size:13px;padding:9px;">Continue with Google (when configured)</a>
+          <div style="text-align:center;font-size:12.5px;color:var(--muted);">New here? <button type="button" class="auth-link" onclick="switchAuthMode('signup')">Create a free account</button></div>
         </form>
 
         <!-- Signup Form -->
@@ -196,24 +137,35 @@
           </div>
           <div class="form-group">
             <label class="form-label" for="signupPassword">Password</label>
-            <input id="signupPassword" type="password" class="form-input" placeholder="Min 8 chars, upper, lower &amp; number" autocomplete="new-password" required />
+            <div class="pw-wrap">
+              <input id="signupPassword" type="password" class="form-input" placeholder="Min 8 chars, upper, lower &amp; number" autocomplete="new-password" style="padding-right: 54px;" required />
+              <button type="button" class="pw-toggle" aria-label="Show or hide password" onclick="togglePw('signupPassword', this)">Show</button>
+            </div>
             <div class="auth-hint">At least 8 characters with uppercase, lowercase, and a number.</div>
           </div>
           <div class="form-group">
             <label class="form-label" for="signupConfirmPassword">Confirm Password</label>
-            <input id="signupConfirmPassword" type="password" class="form-input" placeholder="Re-enter your password" autocomplete="new-password" required />
+            <div class="pw-wrap">
+              <input id="signupConfirmPassword" type="password" class="form-input" placeholder="Re-enter your password" autocomplete="new-password" style="padding-right: 54px;" required />
+              <button type="button" class="pw-toggle" aria-label="Show or hide password" onclick="togglePw('signupConfirmPassword', this)">Show</button>
+            </div>
           </div>
           <label class="checkbox-wrap" style="align-items: flex-start;">
             <input id="signupTerms" type="checkbox" style="margin-top: 3px;" required />
             <span class="checkbox-text" style="font-size: 12px;">
-              I agree to the <a href="/terms" target="_blank" style="color:#6d28d9;font-weight:700;">Terms of Service</a>, <a href="/privacy" target="_blank" style="color:#6d28d9;font-weight:700;">Privacy Policy</a>, and <a href="/acceptable-use" target="_blank" style="color:#6d28d9;font-weight:700;">Acceptable Use Policy</a>.
+              I accept the <a href="/terms" target="_blank" style="color:#6d28d9;font-weight:700;">Terms of Service</a> and <a href="/acceptable-use" target="_blank" style="color:#6d28d9;font-weight:700;">Acceptable Use Policy</a>.
             </span>
           </label>
-          <button id="btnSignupSubmit" type="submit" class="btn-submit-scrape">Create Free Account</button>
-          <div style="text-align:center;font-size:11.5px;color:var(--text-subtle);margin:2px 0;">or</div>
-          <a href="/api/auth/oauth/google" class="btn-action-sm btn-violet-outline" style="width:100%;justify-content:center;padding:9px;text-decoration:none;">
-            Continue with Google (when configured)
-          </a>
+          <label class="checkbox-wrap" style="align-items: flex-start;">
+            <input id="signupPrivacy" type="checkbox" style="margin-top: 3px;" required />
+            <span class="checkbox-text" style="font-size: 12px;">
+              I have read and agree to the <a href="/privacy" target="_blank" style="color:#6d28d9;font-weight:700;">Privacy Policy</a>.
+            </span>
+          </label>
+          <button id="btnSignupSubmit" type="submit" class="btn-submit-scrape">Create Account</button>
+          <div style="text-align:center;font-size:11.5px;color:var(--muted);">or</div>
+          <a href="/api/auth/oauth/google" class="btn btn-outline" style="width:100%;font-size:13px;padding:9px;">Sign up with Google (when configured)</a>
+          <div style="text-align:center;font-size:12.5px;color:var(--muted);">Already have an account? <button type="button" class="auth-link" onclick="switchAuthMode('login')">Log In</button></div>
         </form>
 
         <!-- Forgot Password Form -->
@@ -250,29 +202,38 @@
 
         <!-- Verify Email Panel -->
         <div id="verifyPanel" class="auth-form" style="display: none;">
-          <p style="font-size: 13px; color: var(--text-body);">
-            Verify your email address using the link sent to your inbox.
-          </p>
+          <p style="font-size: 13px; color: var(--ink-soft);">Verify your email address using the link sent to your inbox.</p>
           <button id="btnVerifyNow" type="button" class="btn-submit-scrape">Verify Email</button>
           <div class="auth-row-between" style="justify-content: center;">
             <button type="button" class="auth-link" onclick="switchAuthMode('login')">← Go to Log In</button>
           </div>
         </div>
       </div>
+    </div>
 
-      <div class="auth-footer-links">
-        <a href="/pricing" class="auth-link">Pricing</a>
-        <a href="/credits" class="auth-link">Buy Credits</a>
-        <a href="/terms" class="auth-link">Terms</a>
-        <a href="/privacy" class="auth-link">Privacy</a>
-        <a href="/refund" class="auth-link">Refunds</a>
-        <a href="/billing-policy" class="auth-link">Billing Policy</a>
-        <a href="/help" class="auth-link">Help &amp; FAQ</a>
-      </div>
-    </main>
-  </div>
+    <div class="auth-footer-links" style="margin-bottom: 28px;">
+      <a href="/home" class="auth-link">Home</a>
+      <a href="/about" class="auth-link">About</a>
+      <a href="/pricing" class="auth-link">Pricing</a>
+      <a href="/credits" class="auth-link">Buy Credits</a>
+      <a href="/terms" class="auth-link">Terms</a>
+      <a href="/privacy" class="auth-link">Privacy</a>
+      <a href="/refund" class="auth-link">Refunds</a>
+      <a href="/billing-policy" class="auth-link">Billing Policy</a>
+      <a href="/help" class="auth-link">Help &amp; FAQ</a>
+    </div>
+  </main>
 
-  <script src="/static/auth.js?v=1.0.0"></script>
+  <script>
+    function togglePw(id, btn) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const isPw = el.type === "password";
+      el.type = isPw ? "text" : "password";
+      btn.textContent = isPw ? "Hide" : "Show";
+    }
+  </script>
+  <script src="/static/auth.js?v=1.1.0"></script>
 </body>
 
 </html>

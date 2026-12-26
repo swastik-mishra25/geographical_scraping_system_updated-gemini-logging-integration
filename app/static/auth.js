@@ -145,13 +145,15 @@
       clearAlert();
       const pw = document.getElementById("signupPassword").value;
       const cpw = document.getElementById("signupConfirmPassword").value;
-      const terms = Boolean(document.getElementById("signupTerms").checked);
+      const terms = Boolean(document.getElementById("signupTerms")?.checked);
+      const privacyEl = document.getElementById("signupPrivacy");
+      const privacy = privacyEl ? Boolean(privacyEl.checked) : true;
       if (pw !== cpw) {
         showAlert("Password and confirm password do not match.", "error");
         return;
       }
-      if (!terms) {
-        showAlert("Please accept the Terms and Conditions to continue.", "error");
+      if (!terms || !privacy) {
+        showAlert("Please accept both the Terms of Service and Privacy Policy to continue.", "error");
         return;
       }
       const btn = document.getElementById("btnSignupSubmit");
