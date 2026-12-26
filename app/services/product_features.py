@@ -924,17 +924,23 @@ def get_credit_packages() -> dict[str, Any]:
             },
         ]
 
+    from app.services.payment import get_payment_status_summary
+    gw = get_payment_status_summary()
+    payment_connected = bool(gw.get("checkout_ready"))
+
     return {
         "currency": currency,
         "unit_price": unit_price,
         "pricing_finalized": pricing_finalized,
         "pricing_notice": (
             "Package totals are calculated from PAYG_CREDIT_UNIT_PRICE (.env). "
-            "Final commercial pricing and payment gateway connection must be approved before accepting live payments."
+            "Final commercial pricing must be approved before accepting live payments."
             if not pricing_finalized
             else ""
         ),
-        "payment_connected": False,
+        "payment_connected": payment_connected,
+        "payment_provider": gw.get("provider", "none"),
+        "payment_mode": gw.get("mode", "unconfigured"),
         "packages": packages,
     }
 
@@ -960,6 +966,11 @@ def build_checkout_summary(
     )
     wallet = get_wallet_summary(user["user_id"], db_path=db_path)
 
+    from app.services.payment import get_payment_status_summary
+    gw = get_payment_status_summary()
+    payment_connected = bool(gw.get("checkout_ready"))
+    mode = str(gw.get("mode") or "unconfigured")
+
     return {
         "package": pkg,
         "customer": {
@@ -972,11 +983,14 @@ def build_checkout_summary(
         "tax_breakdown": gst,
         "currency": pkg.get("currency", catalog["currency"]),
         "total_payable": gst["total_amount"],
-        "payment_connected": False,
+        "payment_connected": payment_connected,
+        "payment_provider": gw.get("provider", "none"),
+        "payment_mode": mode,
         "credits_granted": False,
         "notice": (
-            "Checkout summary only — live payment gateway is not connected on this page. "
-            "No payment is collected and no credits are added when clicking Confirm."
+            f"Razorpay Standard Checkout is ready ({mode.upper()} mode). Credits are granted strictly after verified server-side payment confirmation."
+            if payment_connected
+            else "Checkout summary only — Razorpay credentials are not configured yet. No payment is collected and no credits are added until verified server-side confirmation."
         ),
     }
 

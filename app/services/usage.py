@@ -251,6 +251,7 @@ def request_plan_change(
     notes: str = "",
     contact_email: str = "",
     organization: str = "",
+    buyer_state: str = "",
     return_url: str = "",
     db_path: str = DATABASE_PATH,
 ) -> dict[str, Any]:
@@ -353,21 +354,52 @@ def request_plan_change(
         }
 
     # 4. Paid plan (Starter / Professional): NEVER activate without verified payment confirmation!
+    from app.services.invoices import calculate_gst_breakdown
+
     curr_plan = get_plan(curr_plan_id, db_path=db_path) or {"sort_order": 0}
     req_type = "upgrade" if target_plan.get("sort_order", 0) >= curr_plan.get("sort_order", 0) else "downgrade"
-    amount = target_plan.get("annual_price") if cycle == "annual" else target_plan.get("monthly_price")
+    base_amount = target_plan.get("annual_price") if cycle == "annual" else target_plan.get("monthly_price")
+    currency = str(target_plan.get("currency") or "INR").upper()
+    clean_state = (buyer_state or "").strip()[:80]
+    tax_breakdown: Optional[dict[str, Any]] = None
+    payable_amount = base_amount
+    if base_amount is not None and float(base_amount) > 0:
+        tax_breakdown = calculate_gst_breakdown(
+            float(base_amount),
+            currency=currency,
+            customer_state=clean_state,
+        )
+        payable_amount = float(tax_breakdown["total_amount"])
+
     provider = get_payment_provider()
     tx_id = f"tx_{uuid.uuid4().hex[:14]}"
     idem_key = f"subchg:{user_id}:{target_id}:{cycle}:{req_id}"
 
-    checkout = provider.create_checkout(
-        user_id=user_id,
-        plan=target_plan,
-        billing_cycle=cycle,
-        transaction_id=tx_id,
-        return_url=return_url,
-    )
+    extra_notes = {
+        "purpose": "subscription",
+        "buyer_state": clean_state,
+        "plan_name": str(target_plan.get("name") or target_id),
+    }
+    try:
+        checkout = provider.create_checkout(
+            user_id=user_id,
+            plan=target_plan,
+            billing_cycle=cycle,
+            transaction_id=tx_id,
+            return_url=return_url,
+            amount_override=payable_amount if (payable_amount is not None and float(payable_amount) > 0) else None,
+            extra_notes=extra_notes,
+        )
+    except TypeError:
+        checkout = provider.create_checkout(
+            user_id=user_id,
+            plan=target_plan,
+            billing_cycle=cycle,
+            transaction_id=tx_id,
+            return_url=return_url,
+        )
     tx_status = str(checkout.get("status") or "pending_provider_setup")
+    rzp_order_id = str(checkout.get("order_id") or "").strip()
 
     with _DB_LOCK:
         conn = _get_connection(db_path)
@@ -378,13 +410,15 @@ def request_plan_change(
                     INSERT INTO payment_transactions (
                         transaction_id, user_id, plan_id, billing_cycle, amount,
                         currency, provider, status, idempotency_key, metadata_json,
+                        buyer_state, razorpay_order_id, razorpay_payment_id, failure_reason,
                         created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, ?)
                     """,
                     (
-                        tx_id, user_id, target_id, cycle, amount,
-                        target_plan.get("currency", "USD"), provider.name,
-                        tx_status, idem_key, json.dumps({"request_id": req_id}),
+                        tx_id, user_id, target_id, cycle, payable_amount,
+                        currency, provider.name,
+                        tx_status, idem_key, json.dumps({"request_id": req_id, "base_amount": base_amount}),
+                        clean_state, rzp_order_id,
                         now_iso, now_iso,
                     ),
                 )
@@ -416,16 +450,23 @@ def request_plan_change(
     return {
         "request_id": req_id,
         "transaction_id": tx_id,
+        "plan_id": target_id,
+        "plan_name": target_plan.get("name", target_id.title()),
+        "billing_cycle": cycle,
+        "base_amount": base_amount,
+        "total_payable": payable_amount,
+        "tax_breakdown": tax_breakdown,
         "status": "pending_payment",
         "activated": False,
         "payment_required": True,
         "payment_gateway_configured": bool(checkout.get("configured")),
         "provider": checkout.get("provider", provider.name),
+        "mode": checkout.get("mode", "unconfigured"),
         "checkout_status": tx_status,
         "checkout_http_status": int(checkout.get("http_status") or 200),
-        "order_id": checkout.get("order_id"),
+        "order_id": rzp_order_id or None,
         "amount_paise": checkout.get("amount_paise"),
-        "currency": checkout.get("currency") or target_plan.get("currency", "INR"),
+        "currency": checkout.get("currency") or currency,
         "key_id": checkout.get("key_id"),
         "checkout_url": checkout.get("checkout_url"),
         "message": checkout.get("message"),
@@ -433,69 +474,234 @@ def request_plan_change(
     }
 
 
+def get_payment_tx_by_order_or_tx(
+    *,
+    razorpay_order_id: str = "",
+    transaction_id: str = "",
+    db_path: str = DATABASE_PATH,
+) -> Optional[dict[str, Any]]:
+    oid = (razorpay_order_id or "").strip()
+    tid = (transaction_id or "").strip()
+    if not oid and not tid:
+        return None
+    init_db(db_path)
+    with _DB_LOCK:
+        conn = _get_connection(db_path)
+        try:
+            row = None
+            if oid:
+                row = conn.execute(
+                    "SELECT * FROM payment_transactions WHERE razorpay_order_id = ? LIMIT 1",
+                    (oid,),
+                ).fetchone()
+            if not row and tid:
+                row = conn.execute(
+                    "SELECT * FROM payment_transactions WHERE transaction_id = ? LIMIT 1",
+                    (tid,),
+                ).fetchone()
+            return dict(row) if row else None
+        finally:
+            conn.close()
+
+
+def mark_subscription_tx_status(
+    *,
+    transaction_id: str = "",
+    razorpay_order_id: str = "",
+    user_id: str = "",
+    new_status: str = "cancelled",
+    failure_reason: str = "",
+    provider_reference: str = "",
+    db_path: str = DATABASE_PATH,
+) -> dict[str, Any]:
+    """Mark a non-verified subscription payment transaction as cancelled or failed."""
+    target_status = "failed" if str(new_status).strip().lower() == "failed" else "cancelled"
+    tid = (transaction_id or "").strip()
+    oid = (razorpay_order_id or "").strip()
+    if not tid and not oid:
+        return {"found": False, "updated": False}
+    init_db(db_path)
+    now_iso = _utcnow().isoformat()
+
+    with _DB_LOCK:
+        conn = _get_connection(db_path)
+        try:
+            conn.execute("BEGIN IMMEDIATE;")
+            tx = None
+            if oid:
+                tx = conn.execute(
+                    "SELECT * FROM payment_transactions WHERE razorpay_order_id = ? LIMIT 1",
+                    (oid,),
+                ).fetchone()
+            if not tx and tid:
+                tx = conn.execute(
+                    "SELECT * FROM payment_transactions WHERE transaction_id = ? LIMIT 1",
+                    (tid,),
+                ).fetchone()
+            if not tx:
+                conn.execute("ROLLBACK;")
+                return {"found": False, "updated": False}
+            if user_id and str(tx["user_id"]) != str(user_id):
+                conn.execute("ROLLBACK;")
+                return {"found": False, "forbidden": True, "updated": False}
+            if tx["status"] == "verified":
+                conn.execute("COMMIT;")
+                return {
+                    "found": True,
+                    "updated": False,
+                    "already_verified": True,
+                    "transaction_id": str(tx["transaction_id"]),
+                    "status": "verified",
+                }
+            resolved_tid = str(tx["transaction_id"])
+            uid = str(tx["user_id"])
+            conn.execute(
+                """
+                UPDATE payment_transactions
+                SET status = ?, failure_reason = ?,
+                    provider_reference = CASE WHEN ? != '' THEN ? ELSE provider_reference END,
+                    updated_at = ?
+                WHERE transaction_id = ?
+                """,
+                (target_status, (failure_reason or "")[:400], provider_reference, provider_reference, now_iso, resolved_tid),
+            )
+            conn.execute(
+                """
+                UPDATE plan_change_requests
+                SET status = ?, updated_at = ?
+                WHERE user_id = ? AND requested_plan_id = ? AND status = 'pending_payment'
+                """,
+                (target_status, now_iso, uid, tx["plan_id"]),
+            )
+            conn.execute(
+                "UPDATE user_subscriptions SET pending_plan_id = '', updated_at = ? WHERE user_id = ? AND pending_plan_id = ?",
+                (now_iso, uid, tx["plan_id"]),
+            )
+            conn.execute("COMMIT;")
+        except Exception:
+            conn.execute("ROLLBACK;")
+            raise
+        finally:
+            conn.close()
+
+    try:
+        from app.services.audit_log import append_audit_event
+        append_audit_event(
+            category="billing",
+            action=f"subscription_payment_{target_status}",
+            actor_user_id=uid,
+            subject_id=resolved_tid,
+            payload={"plan_id": str(tx["plan_id"]), "razorpay_order_id": oid, "reason": failure_reason[:200]},
+            db_path=db_path,
+        )
+    except Exception:
+        pass
+    return {
+        "found": True,
+        "updated": True,
+        "activated": False,
+        "transaction_id": resolved_tid,
+        "plan_id": str(tx["plan_id"]),
+        "status": target_status,
+        "reason": failure_reason,
+    }
+
+
 def apply_verified_payment_activation(
     *,
-    transaction_id: str,
+    transaction_id: str = "",
+    razorpay_order_id: str = "",
     provider: str,
     provider_reference: str,
     event_metadata: Optional[dict[str, Any]] = None,
     db_path: str = DATABASE_PATH,
 ) -> dict[str, Any]:
-    """Activate a paid subscription ONLY after verified payment webhook confirmation."""
+    """Activate a paid subscription ONLY after verified payment confirmation."""
     init_db(db_path)
     now = _utcnow()
     now_iso = now.isoformat()
+    tid_in = (transaction_id or "").strip()
+    oid_in = (razorpay_order_id or "").strip()
+    pay_ref = (provider_reference or "").strip()
+    already_processed = False
+    period_end = ""
+
     with _DB_LOCK:
         conn = _get_connection(db_path)
         try:
             conn.execute("BEGIN IMMEDIATE;")
-            tx = conn.execute(
-                "SELECT * FROM payment_transactions WHERE transaction_id = ?",
-                (transaction_id,),
-            ).fetchone()
+            tx = None
+            if tid_in:
+                tx = conn.execute(
+                    "SELECT * FROM payment_transactions WHERE transaction_id = ?",
+                    (tid_in,),
+                ).fetchone()
+            if not tx and oid_in:
+                tx = conn.execute(
+                    "SELECT * FROM payment_transactions WHERE razorpay_order_id = ? LIMIT 1",
+                    (oid_in,),
+                ).fetchone()
             if not tx:
                 conn.execute("ROLLBACK;")
                 raise QuotaError("Transaction not found.", status_code=404, code="tx_not_found")
+
+            resolved_tid = str(tx["transaction_id"])
             if tx["status"] == "verified":
+                already_processed = True
+                sub_row = conn.execute(
+                    "SELECT current_period_end FROM user_subscriptions WHERE user_id = ?",
+                    (tx["user_id"],),
+                ).fetchone()
+                period_end = str(sub_row["current_period_end"]) if sub_row else ""
                 conn.execute("COMMIT;")
-                return {"already_processed": True, "transaction_id": transaction_id}
+            else:
+                if pay_ref:
+                    dup_pay = conn.execute(
+                        "SELECT transaction_id FROM payment_transactions WHERE razorpay_payment_id = ? AND transaction_id != ? LIMIT 1",
+                        (pay_ref, resolved_tid),
+                    ).fetchone()
+                    if dup_pay:
+                        already_processed = True
+                        conn.execute("COMMIT;")
+                if not already_processed:
+                    period_days = 365 if tx["billing_cycle"] == "annual" else 30
+                    period_end = (now + timedelta(days=period_days)).isoformat()
 
-            period_days = 365 if tx["billing_cycle"] == "annual" else 30
-            period_end = (now + timedelta(days=period_days)).isoformat()
-
-            conn.execute(
-                """
-                UPDATE payment_transactions
-                SET status = 'verified', provider = ?, provider_reference = ?,
-                    metadata_json = ?, updated_at = ?
-                WHERE transaction_id = ?
-                """,
-                (provider, provider_reference, json.dumps(event_metadata or {}), now_iso, transaction_id),
-            )
-            conn.execute(
-                """
-                UPDATE user_subscriptions
-                SET plan_id = ?, billing_cycle = ?, status = 'active',
-                    current_period_start = ?, current_period_end = ?,
-                    cancel_at_period_end = 0, cancelled_at = '',
-                    payment_provider = ?, external_subscription_id = ?,
-                    pending_plan_id = '', updated_at = ?
-                WHERE user_id = ?
-                """,
-                (
-                    tx["plan_id"], tx["billing_cycle"], now_iso, period_end,
-                    provider, provider_reference, now_iso, tx["user_id"],
-                ),
-            )
-            conn.execute(
-                """
-                UPDATE plan_change_requests
-                SET status = 'applied', updated_at = ?
-                WHERE user_id = ? AND requested_plan_id = ? AND status = 'pending_payment'
-                """,
-                (now_iso, tx["user_id"], tx["plan_id"]),
-            )
-            conn.execute("COMMIT;")
+                    conn.execute(
+                        """
+                        UPDATE payment_transactions
+                        SET status = 'verified', provider = ?, provider_reference = ?,
+                            razorpay_payment_id = CASE WHEN ? != '' THEN ? ELSE razorpay_payment_id END,
+                            failure_reason = '',
+                            metadata_json = ?, updated_at = ?
+                        WHERE transaction_id = ?
+                        """,
+                        (provider, pay_ref, pay_ref, pay_ref, json.dumps(event_metadata or {}), now_iso, resolved_tid),
+                    )
+                    conn.execute(
+                        """
+                        UPDATE user_subscriptions
+                        SET plan_id = ?, billing_cycle = ?, status = 'active',
+                            current_period_start = ?, current_period_end = ?,
+                            cancel_at_period_end = 0, cancelled_at = '',
+                            payment_provider = ?, external_subscription_id = ?,
+                            pending_plan_id = '', updated_at = ?
+                        WHERE user_id = ?
+                        """,
+                        (
+                            tx["plan_id"], tx["billing_cycle"], now_iso, period_end,
+                            provider, pay_ref, now_iso, tx["user_id"],
+                        ),
+                    )
+                    conn.execute(
+                        """
+                        UPDATE plan_change_requests
+                        SET status = 'applied', updated_at = ?
+                        WHERE user_id = ? AND requested_plan_id = ? AND status = 'pending_payment'
+                        """,
+                        (now_iso, tx["user_id"], tx["plan_id"]),
+                    )
+                    conn.execute("COMMIT;")
         except QuotaError:
             raise
         except Exception:
@@ -509,21 +715,40 @@ def apply_verified_payment_activation(
     try:
         from app.services.invoices import create_gst_invoice_for_transaction
         meta = event_metadata or {}
+        stored_state = ""
+        try:
+            stored_state = str(tx["buyer_state"] or "")
+        except Exception:
+            stored_state = ""
         invoice = create_gst_invoice_for_transaction(
-            transaction_id=transaction_id,
+            transaction_id=resolved_tid,
             user_id=str(tx["user_id"]),
             plan_id=str(tx["plan_id"]),
             billing_cycle=str(tx["billing_cycle"]),
             amount=meta.get("amount_paid") if meta.get("amount_paid") is not None else tx["amount"],
             currency=str(meta.get("currency") or tx["currency"] or "INR"),
             provider=provider,
-            provider_reference=provider_reference,
+            provider_reference=pay_ref,
             customer_email=str(meta.get("customer_email") or ""),
-            customer_state=str(meta.get("customer_state") or ""),
+            customer_state=str(meta.get("customer_state") or stored_state),
+            purchase_type="subscription",
+            prices_include_gst=True,
             db_path=db_path,
         )
     except Exception as inv_exc:
-        usage_logger.warning("Failed to generate GST invoice for %s: %s", transaction_id, inv_exc)
+        usage_logger.warning("Failed to generate GST invoice for %s: %s", resolved_tid, inv_exc)
+
+    if already_processed:
+        return {
+            "already_processed": True,
+            "activated": False,
+            "transaction_id": resolved_tid,
+            "user_id": tx["user_id"],
+            "plan_id": tx["plan_id"],
+            "current_period_end": period_end,
+            "invoice_id": (invoice or {}).get("invoice_id"),
+            "invoice_number": (invoice or {}).get("invoice_number"),
+        }
 
     try:
         from app.services.audit_log import append_audit_event
@@ -531,17 +756,30 @@ def apply_verified_payment_activation(
             category="billing",
             action="subscription_activated_verified",
             actor_user_id=str(tx["user_id"]),
-            subject_id=transaction_id,
+            subject_id=resolved_tid,
             payload={
                 "plan_id": str(tx["plan_id"]),
                 "provider": provider,
-                "provider_reference": provider_reference,
+                "provider_reference": pay_ref,
                 "invoice_number": (invoice or {}).get("invoice_number"),
             },
             db_path=db_path,
         )
     except Exception as aud_exc:
-        usage_logger.warning("Failed to append audit chain event for %s: %s", transaction_id, aud_exc)
+        usage_logger.warning("Failed to append audit chain event for %s: %s", resolved_tid, aud_exc)
+
+    try:
+        from app.services.product_features import create_notification
+        create_notification(
+            user_id=str(tx["user_id"]),
+            kind="success",
+            title=f"{str(tx['plan_id']).title()} plan activated",
+            message=f"Your {str(tx['plan_id']).title()} ({tx['billing_cycle']}) subscription is now active. Invoice: {(invoice or {}).get('invoice_number') or 'issued'}.",
+            link_url="/subscription",
+            db_path=db_path,
+        )
+    except Exception:
+        pass
 
     log_execution(
         usage_logger,
@@ -554,7 +792,7 @@ def apply_verified_payment_activation(
     )
     return {
         "activated": True,
-        "transaction_id": transaction_id,
+        "transaction_id": resolved_tid,
         "user_id": tx["user_id"],
         "plan_id": tx["plan_id"],
         "current_period_end": period_end,

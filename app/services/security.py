@@ -292,10 +292,11 @@ def get_security_headers(*, include_hsts: bool = False, include_csp: bool = True
     if include_csp:
         csp = (
             "default-src 'self'; "
-            "script-src 'self' 'unsafe-inline'; "
+            "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com; "
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
             "font-src 'self' https://fonts.gstatic.com data:; "
             "img-src 'self' data: https:; "
+            "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com; "
             "connect-src 'self' https:; "
             "frame-ancestors 'none'; "
             "base-uri 'self'"

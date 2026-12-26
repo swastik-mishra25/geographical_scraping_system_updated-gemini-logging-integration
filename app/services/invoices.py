@@ -68,10 +68,20 @@ def ensure_invoice_table(conn) -> None:
             provider TEXT NOT NULL DEFAULT 'razorpay',
             provider_reference TEXT DEFAULT '',
             file_path TEXT DEFAULT '',
+            purchase_type TEXT NOT NULL DEFAULT 'subscription',
+            item_description TEXT NOT NULL DEFAULT '',
             status TEXT NOT NULL DEFAULT 'issued',
             issued_at TEXT NOT NULL
         );
     """)
+    for col_ddl in (
+        "ALTER TABLE gst_invoices ADD COLUMN purchase_type TEXT NOT NULL DEFAULT 'subscription';",
+        "ALTER TABLE gst_invoices ADD COLUMN item_description TEXT NOT NULL DEFAULT '';",
+    ):
+        try:
+            conn.execute(col_ddl)
+        except Exception:
+            pass
     conn.execute("CREATE INDEX IF NOT EXISTS idx_gst_inv_user ON gst_invoices(user_id, issued_at DESC);")
 
 
@@ -167,6 +177,10 @@ def render_invoice_html(invoice: dict[str, Any]) -> str:
     else:
         tax_rows = "<tr><td>Tax (Export / Zero-Rated)</td><td class='num'>0.00</td></tr>"
 
+    line_item = str(invoice.get("item_description") or "").strip() or (
+        f"Dakini AI Subscription — {str(invoice.get('plan_id', '')).title()} ({invoice.get('billing_cycle', '')})"
+    )
+
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -218,7 +232,7 @@ def render_invoice_html(invoice: dict[str, Any]) -> str:
     <table>
       <thead><tr><th>Description (SAC 998314)</th><th class="num">Amount ({curr})</th></tr></thead>
       <tbody>
-        <tr><td>Dakini AI Subscription — {esc(invoice['plan_id']).title()} ({esc(invoice['billing_cycle'])})</td><td class="num">{sym}{invoice['taxable_value']:.2f}</td></tr>
+        <tr><td>{esc(line_item)}</td><td class="num">{sym}{invoice['taxable_value']:.2f}</td></tr>
         {tax_rows}
         <tr class="total"><td>Total Paid</td><td class="num">{sym}{invoice['total_amount']:.2f}</td></tr>
       </tbody>
@@ -240,6 +254,10 @@ def render_invoice_pdf(invoice: dict[str, Any]) -> bytes:
     curr = str(invoice.get("currency", "INR")).upper()
     prefix = "INR " if curr == "INR" else f"{curr} "
 
+    line_item = str(invoice.get("item_description") or "").strip() or (
+        f"Dakini AI Subscription - {str(invoice.get('plan_id', '')).title()} ({invoice.get('billing_cycle', '')})"
+    )
+
     lines: list[tuple[bool, int, str]] = [
         (True, 18, "TAX INVOICE"),
         (True, 12, str(invoice.get("supplier_name") or "Dakini AI")),
@@ -253,7 +271,7 @@ def render_invoice_pdf(invoice: dict[str, Any]) -> bytes:
         (False, 10, f"Reference: {invoice.get('provider_reference') or '-'}"),
         (False, 10, "-" * 86),
         (True, 11, "Line Item Summary (SAC 998314)"),
-        (False, 10, f"Dakini AI Subscription - {str(invoice.get('plan_id', '')).title()} ({invoice.get('billing_cycle', '')})"),
+        (False, 10, line_item),
         (False, 10, f"Taxable Value: {prefix}{float(invoice.get('taxable_value', 0.0)):.2f}"),
     ]
     tax_type = invoice.get("tax_type")
@@ -317,6 +335,9 @@ def create_gst_invoice_for_transaction(
     customer_name: str = "",
     customer_email: str = "",
     customer_state: str = "",
+    purchase_type: str = "subscription",
+    item_description: str = "",
+    prices_include_gst: Optional[bool] = None,
     db_path: str = DATABASE_PATH,
 ) -> dict[str, Any]:
     """Create (idempotently per transaction_id) a GST invoice record and HTML artifact."""
@@ -332,6 +353,7 @@ def create_gst_invoice_for_transaction(
         currency=currency or "INR",
         supplier_state=sup_state,
         customer_state=customer_state,
+        prices_include_gst=prices_include_gst,
     )
 
     with _DB_LOCK:
@@ -370,6 +392,14 @@ def create_gst_invoice_for_transaction(
             inv_dir.mkdir(parents=True, exist_ok=True)
             file_path = inv_dir / f"{inv_num}.html"
 
+            ptype = "credit_topup" if str(purchase_type or "").strip().lower() == "credit_topup" else "subscription"
+            desc = (item_description or "").strip()
+            if not desc:
+                if ptype == "credit_topup":
+                    desc = f"Dakini AI Credit Package - {plan_id}"
+                else:
+                    desc = f"Dakini AI Subscription - {str(plan_id).title()} ({billing_cycle})"
+
             record = {
                 "invoice_id": inv_id,
                 "invoice_number": inv_num,
@@ -396,6 +426,8 @@ def create_gst_invoice_for_transaction(
                 "provider": provider,
                 "provider_reference": provider_reference,
                 "file_path": str(file_path),
+                "purchase_type": ptype,
+                "item_description": desc,
                 "status": "issued",
                 "issued_at": now_iso,
             }
@@ -409,9 +441,10 @@ def create_gst_invoice_for_transaction(
                         currency, supplier_name, supplier_gstin, supplier_state, customer_name,
                         customer_email, customer_state, place_of_supply, tax_type, gst_rate_pct,
                         taxable_value, cgst_amount, sgst_amount, igst_amount, tax_amount,
-                        total_amount, provider, provider_reference, file_path, status, issued_at
+                        total_amount, provider, provider_reference, file_path,
+                        purchase_type, item_description, status, issued_at
                     ) VALUES (
-                        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
                     )
                     """,
                     tuple(record.values()),

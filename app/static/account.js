@@ -59,6 +59,23 @@
         const wp = document.getElementById("walletPurchText");
         if (wb) wb.textContent = Number(w.balance_credits || 0).toLocaleString();
         if (wp) wp.textContent = Number(w.lifetime_purchased || 0).toLocaleString();
+        const tBody = document.getElementById("walletTopupsBody");
+        if (tBody) {
+          const tops = w.recent_topups || [];
+          tBody.innerHTML = tops.length
+            ? tops.map(t => {
+                const cls = t.status === "credited" ? "ok" : (t.status === "failed" || t.status === "cancelled" ? "warn" : "violet");
+                const lbl = t.package_name || t.package_id || `${Number(t.credits || 0).toLocaleString()} Credits`;
+                return `<tr>
+                  <td style="font-family:var(--font-mono);">${esc(fmtDate(t.created_at).slice(0, 10))}</td>
+                  <td>${esc(lbl)}</td>
+                  <td style="font-family:var(--font-mono);">${Number(t.credits || 0).toLocaleString()}</td>
+                  <td style="font-family:var(--font-mono);">${esc(t.currency || "INR")} ${Number(t.amount || 0).toFixed(2)}</td>
+                  <td><span class="outreach-badge ${cls}">${esc(t.status)}</span></td>
+                </tr>`;
+              }).join("")
+            : '<tr><td colspan="5" style="text-align:center;color:var(--text-subtle);">No credit top-ups yet.</td></tr>';
+        }
       }
       if (!uRes.ok) return;
       const u = await uRes.json();
@@ -146,9 +163,9 @@
         (s.cancel_at_period_end ? " · Cancellation scheduled at period end" : "") +
         (s.pending_plan_id ? ` · Pending change: ${s.pending_plan_id}` : "");
       const gw = d.payment_gateway || {};
-      document.getElementById("subGatewayInfo").textContent = gw.configured
-        ? `Payment gateway: ${gw.provider} (verified webhook activation enabled).`
-        : "Payment gateway: Razorpay credentials not yet configured — paid plan upgrades remain pending until verified webhook confirmation.";
+      document.getElementById("subGatewayInfo").textContent = gw.checkout_ready
+        ? `Payment gateway: ${gw.provider} (${String(gw.mode || "").toUpperCase()} mode — Razorpay Standard Checkout & verified webhook enabled).`
+        : "Payment gateway: Razorpay credentials not yet configured — paid plan upgrades remain pending until verified confirmation.";
       document.getElementById("btnDowngradeFree").style.display = s.plan_id === "free" ? "none" : "inline-flex";
 
       const reqBody = document.getElementById("subRequestsBody");
@@ -170,19 +187,23 @@
           const iData = iRes.ok ? await iRes.json() : { invoices: [] };
           const invs = iData.invoices || [];
           invBody.innerHTML = invs.length
-            ? invs.map(i => `<tr>
-                <td style="font-family:var(--font-mono);">${esc(i.invoice_number)}</td>
-                <td>${esc(fmtDate(i.issued_at || i.created_at).slice(0, 10))}</td>
-                <td style="font-family:var(--font-mono);">${esc(i.currency || "INR")} ${Number(i.total_amount || 0).toFixed(2)}</td>
-                <td><span class="outreach-badge ok">${esc(i.status || "issued")}</span></td>
-                <td>
-                  <a href="/api/invoices/${encodeURIComponent(i.invoice_id)}/download" target="_blank" style="color:#6d28d9;font-weight:700;margin-right:8px;">HTML</a>
-                  <a href="/api/invoices/${encodeURIComponent(i.invoice_id)}/pdf" target="_blank" style="color:#6d28d9;font-weight:700;">PDF</a>
-                </td>
-              </tr>`).join("")
-            : '<tr><td colspan="5" style="text-align:center;color:var(--text-subtle);">No GST invoices issued yet.</td></tr>';
+            ? invs.map(i => {
+                const ptype = i.purchase_type === "credit_topup" ? "Credit Pack" : "Subscription";
+                return `<tr>
+                  <td style="font-family:var(--font-mono);">${esc(i.invoice_number)}</td>
+                  <td><span class="outreach-badge violet">${esc(ptype)}</span></td>
+                  <td>${esc(fmtDate(i.issued_at || i.created_at).slice(0, 10))}</td>
+                  <td style="font-family:var(--font-mono);">${esc(i.currency || "INR")} ${Number(i.total_amount || 0).toFixed(2)}</td>
+                  <td><span class="outreach-badge ok">${esc(i.status || "issued")}</span></td>
+                  <td>
+                    <a href="/api/invoices/${encodeURIComponent(i.invoice_id)}/download" target="_blank" style="color:#6d28d9;font-weight:700;margin-right:8px;">HTML</a>
+                    <a href="/api/invoices/${encodeURIComponent(i.invoice_id)}/pdf" target="_blank" style="color:#6d28d9;font-weight:700;">PDF</a>
+                  </td>
+                </tr>`;
+              }).join("")
+            : '<tr><td colspan="6" style="text-align:center;color:var(--text-subtle);">No GST invoices issued yet.</td></tr>';
         } catch {
-          invBody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-subtle);">Unable to load invoices.</td></tr>';
+          invBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-subtle);">Unable to load invoices.</td></tr>';
         }
       }
     } catch (err) {

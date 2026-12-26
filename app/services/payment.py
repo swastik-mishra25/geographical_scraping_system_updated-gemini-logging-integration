@@ -206,8 +206,43 @@ class RazorpayPaymentProvider(PaymentProvider):
         return bool(self.key_id and self.webhook_secret)
 
     def can_create_checkout(self) -> bool:
-        """Live order creation requires key_id and key_secret."""
+        """Live order creation and Checkout signature verification require key_id and key_secret."""
         return bool(self.key_id and self.key_secret)
+
+    def get_mode(self) -> str:
+        """Return non-secret Razorpay mode indicator ('test' | 'live' | 'configured' | 'unconfigured')."""
+        if not self.key_id:
+            return "unconfigured"
+        if self.key_id.startswith("rzp_test_"):
+            return "test"
+        if self.key_id.startswith("rzp_live_"):
+            return "live"
+        return "configured"
+
+    def verify_payment_signature(
+        self,
+        *,
+        razorpay_order_id: str,
+        razorpay_payment_id: str,
+        razorpay_signature: str,
+    ) -> tuple[bool, str]:
+        """Verify Razorpay Standard Checkout HMAC-SHA256(order_id + '|' + payment_id) using key_secret."""
+        if not self.can_create_checkout():
+            return False, "Razorpay checkout credentials are not configured on this server."
+        oid = (razorpay_order_id or "").strip()
+        pid = (razorpay_payment_id or "").strip()
+        sig = (razorpay_signature or "").strip()
+        if not oid or not pid or not sig:
+            return False, "Missing Razorpay order ID, payment ID, or signature."
+        signed_payload = f"{oid}|{pid}".encode("utf-8")
+        expected = hmac.new(
+            self.key_secret.encode("utf-8"),
+            signed_payload,
+            hashlib.sha256,
+        ).hexdigest()
+        if not hmac.compare_digest(expected.lower(), sig.lower()):
+            return False, "Invalid Razorpay payment signature."
+        return True, "ok"
 
     def _get_client(self) -> Any:
         if self._client_factory is not None:
@@ -223,11 +258,14 @@ class RazorpayPaymentProvider(PaymentProvider):
         billing_cycle: str,
         transaction_id: str,
         return_url: str,
+        amount_override: Optional[float] = None,
+        extra_notes: Optional[dict[str, Any]] = None,
     ) -> dict[str, Any]:
         if not self.can_create_checkout():
             return {
                 "provider": self.name,
                 "configured": False,
+                "mode": self.get_mode(),
                 "http_status": 503,
                 "checkout_url": None,
                 "order_id": None,
@@ -238,11 +276,16 @@ class RazorpayPaymentProvider(PaymentProvider):
                 ),
             }
 
-        raw_price = plan.get("annual_price") if billing_cycle == "annual" else plan.get("monthly_price")
+        raw_price = (
+            amount_override
+            if amount_override is not None
+            else (plan.get("annual_price") if billing_cycle == "annual" else plan.get("monthly_price"))
+        )
         if raw_price is None or float(raw_price) <= 0:
             return {
                 "provider": self.name,
                 "configured": True,
+                "mode": self.get_mode(),
                 "http_status": 422,
                 "checkout_url": None,
                 "order_id": None,
@@ -259,6 +302,7 @@ class RazorpayPaymentProvider(PaymentProvider):
             return {
                 "provider": self.name,
                 "configured": False,
+                "mode": self.get_mode(),
                 "http_status": 503,
                 "checkout_url": None,
                 "order_id": None,
@@ -266,18 +310,24 @@ class RazorpayPaymentProvider(PaymentProvider):
                 "message": "Razorpay Python SDK is not installed. Run 'pip install -r requirements.txt'.",
             }
 
+        notes: dict[str, str] = {}
+        for k, v in (extra_notes or {}).items():
+            if v is not None and str(v).strip() != "":
+                notes[str(k)[:40]] = str(v).strip()[:200]
+        notes.update({
+            "transaction_id": transaction_id,
+            "user_id": user_id,
+            "plan_id": str(plan.get("plan_id") or ""),
+            "billing_cycle": billing_cycle,
+            "return_url": return_url[:200],
+        })
+
         order_payload = {
             "amount": amount_paise,
             "currency": currency,
             "receipt": transaction_id[:40],
             "payment_capture": 1,
-            "notes": {
-                "transaction_id": transaction_id,
-                "user_id": user_id,
-                "plan_id": str(plan.get("plan_id") or ""),
-                "billing_cycle": billing_cycle,
-                "return_url": return_url[:200],
-            },
+            "notes": notes,
         }
         try:
             order = client.order.create(data=order_payload)
@@ -285,6 +335,7 @@ class RazorpayPaymentProvider(PaymentProvider):
             return {
                 "provider": self.name,
                 "configured": True,
+                "mode": self.get_mode(),
                 "http_status": 502,
                 "checkout_url": None,
                 "order_id": None,
@@ -295,6 +346,7 @@ class RazorpayPaymentProvider(PaymentProvider):
         return {
             "provider": self.name,
             "configured": True,
+            "mode": self.get_mode(),
             "http_status": 200,
             "status": "pending",
             "order_id": order.get("id"),
@@ -302,7 +354,7 @@ class RazorpayPaymentProvider(PaymentProvider):
             "currency": order.get("currency", currency),
             "key_id": self.key_id,
             "checkout_url": None,
-            "message": "Razorpay order created. Complete payment in Razorpay Checkout; activation occurs after verified webhook.",
+            "message": "Razorpay order created. Complete payment in Razorpay Checkout to verify and activate.",
         }
 
     def verify_webhook(
@@ -348,28 +400,38 @@ class RazorpayPaymentProvider(PaymentProvider):
 
         if event_name in {"payment.captured", "order.paid"}:
             tx_id = str(notes.get("transaction_id") or order_entity.get("receipt") or "").strip()
-            ref = str(payment_entity.get("id") or order_entity.get("id") or "").strip()
+            rzp_order_id = str(payment_entity.get("order_id") or order_entity.get("id") or "").strip()
+            rzp_payment_id = str(payment_entity.get("id") or "").strip()
+            ref = rzp_payment_id or rzp_order_id
             normalized = {
                 **raw_event,
                 "transaction_id": tx_id,
+                "razorpay_order_id": rzp_order_id,
+                "razorpay_payment_id": rzp_payment_id,
                 "status": "paid",
                 "provider_reference": ref,
                 "amount_paid": round(float(payment_entity.get("amount", 0)) / 100.0, 2) if payment_entity.get("amount") else None,
                 "currency": payment_entity.get("currency") or order_entity.get("currency") or "INR",
                 "customer_email": payment_entity.get("email") or "",
-                "purpose": str(notes.get("purpose") or "subscription"),
+                "customer_state": str(notes.get("buyer_state") or ""),
+                "purpose": str(notes.get("purpose") or ("wallet_topup" if tx_id.startswith("tx_top_") else "subscription")),
             }
             return True, normalized, "ok"
 
         if event_name in {"payment.failed", "invoice.payment_failed"}:
             tx_id = str(notes.get("transaction_id") or order_entity.get("receipt") or "").strip()
-            ref = str(payment_entity.get("id") or order_entity.get("id") or "").strip()
+            rzp_order_id = str(payment_entity.get("order_id") or order_entity.get("id") or "").strip()
+            rzp_payment_id = str(payment_entity.get("id") or "").strip()
+            ref = rzp_payment_id or rzp_order_id
             return True, {
                 **raw_event,
                 "transaction_id": tx_id,
+                "razorpay_order_id": rzp_order_id,
+                "razorpay_payment_id": rzp_payment_id,
                 "user_id": str(notes.get("user_id") or ""),
                 "status": "failed",
                 "provider_reference": ref,
+                "purpose": str(notes.get("purpose") or ("wallet_topup" if tx_id.startswith("tx_top_") else "subscription")),
                 "failure_reason": str(payment_entity.get("error_description") or raw_event.get("reason") or "Payment declined"),
             }, "ok"
 
@@ -396,9 +458,16 @@ def get_payment_provider(provider_name: Optional[str] = None) -> PaymentProvider
 def get_payment_status_summary() -> dict[str, Any]:
     prov = get_payment_provider()
     checkout_ready = prov.can_create_checkout() if isinstance(prov, RazorpayPaymentProvider) else prov.is_configured()
+    mode = (
+        prov.get_mode()
+        if isinstance(prov, RazorpayPaymentProvider)
+        else ("configured" if prov.is_configured() else "unconfigured")
+    )
     return {
         "provider": prov.name,
         "configured": prov.is_configured(),
         "checkout_ready": checkout_ready,
+        "webhook_configured": prov.is_configured(),
+        "mode": mode,
         "supports_paid_activation_without_confirmation": False,
     }

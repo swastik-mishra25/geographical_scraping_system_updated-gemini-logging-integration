@@ -529,12 +529,30 @@ def init_saas_tables_and_seed_plans(conn) -> None:
             status TEXT NOT NULL DEFAULT 'pending_provider_setup',
             idempotency_key TEXT UNIQUE NOT NULL,
             metadata_json TEXT NOT NULL DEFAULT '{}',
+            buyer_state TEXT DEFAULT '',
+            razorpay_order_id TEXT DEFAULT '',
+            razorpay_payment_id TEXT DEFAULT '',
+            failure_reason TEXT DEFAULT '',
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL,
             FOREIGN KEY(user_id) REFERENCES users(user_id) ON DELETE CASCADE
         );
     """)
+    for col_ddl in (
+        "ALTER TABLE payment_transactions ADD COLUMN buyer_state TEXT DEFAULT '';",
+        "ALTER TABLE payment_transactions ADD COLUMN razorpay_order_id TEXT DEFAULT '';",
+        "ALTER TABLE payment_transactions ADD COLUMN razorpay_payment_id TEXT DEFAULT '';",
+        "ALTER TABLE payment_transactions ADD COLUMN failure_reason TEXT DEFAULT '';",
+    ):
+        try:
+            conn.execute(col_ddl)
+        except Exception:
+            pass
     conn.execute("CREATE INDEX IF NOT EXISTS idx_pay_tx_user ON payment_transactions(user_id, created_at DESC);")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_pay_tx_rzp_order ON payment_transactions(razorpay_order_id);")
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_pay_tx_rzp_payment ON payment_transactions(razorpay_payment_id) WHERE razorpay_payment_id != '';"
+    )
 
     conn.execute("""
         CREATE TABLE IF NOT EXISTS plan_change_requests (
@@ -556,14 +574,32 @@ def init_saas_tables_and_seed_plans(conn) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_plan_req_user ON plan_change_requests(user_id, created_at DESC);")
 
     # Seed defaults idempotently only when missing (avoids write locks & preserves admin DB edits)
-    existing_ids = {
-        str(r[0]) for r in conn.execute("SELECT plan_id FROM subscription_plans").fetchall()
+    existing_rows = {
+        str(r["plan_id"]): (r["monthly_price"], r["annual_price"])
+        for r in conn.execute("SELECT plan_id, monthly_price, annual_price FROM subscription_plans").fetchall()
     }
     defaults = _build_default_plans()
-    missing = [p for p in defaults if p["plan_id"] not in existing_ids]
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    # Backfill NULL plan prices from .env without overwriting existing admin-configured prices
+    for plan in defaults:
+        pid = plan["plan_id"]
+        if pid in existing_rows:
+            cur_mo, cur_yr = existing_rows[pid]
+            if cur_mo is None and plan["monthly_price"] is not None:
+                conn.execute(
+                    "UPDATE subscription_plans SET monthly_price = ?, updated_at = ? WHERE plan_id = ? AND monthly_price IS NULL",
+                    (plan["monthly_price"], now_iso, pid),
+                )
+            if cur_yr is None and plan["annual_price"] is not None:
+                conn.execute(
+                    "UPDATE subscription_plans SET annual_price = ?, updated_at = ? WHERE plan_id = ? AND annual_price IS NULL",
+                    (plan["annual_price"], now_iso, pid),
+                )
+
+    missing = [p for p in defaults if p["plan_id"] not in existing_rows]
     if not missing:
         return
-    now_iso = datetime.now(timezone.utc).isoformat()
     for plan in missing:
         conn.execute(
             """

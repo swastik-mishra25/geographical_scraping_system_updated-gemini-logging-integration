@@ -149,14 +149,32 @@
         </div>
       </div>
 
-      <div class="card" style="margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-        <div>
-          <h3 style="font-size: 15px; font-weight: 800;">PAYG Credit Wallet</h3>
-          <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
-            Balance: <strong id="walletBalText">0</strong> credits · Lifetime purchased: <strong id="walletPurchText">0</strong>
+      <div class="card" style="margin-bottom: 18px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
+          <div>
+            <h3 style="font-size: 15px; font-weight: 800;">PAYG Credit Wallet</h3>
+            <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+              Balance: <strong id="walletBalText">0</strong> credits · Lifetime purchased: <strong id="walletPurchText">0</strong>
+            </div>
           </div>
+          <a href="/credits" class="btn-action-sm btn-violet-solid" style="text-decoration: none; padding: 9px 16px;">🪙 Buy More Credits →</a>
         </div>
-        <a href="/credits" class="btn-action-sm btn-violet-solid" style="text-decoration: none; padding: 9px 16px;">🪙 Buy More Credits →</a>
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Package</th>
+                <th>Credits</th>
+                <th>Amount</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="walletTopupsBody">
+              <tr><td colspan="5" style="text-align: center; color: var(--text-subtle);">No credit top-ups yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div class="card">
@@ -222,12 +240,12 @@
       </div>
 
       <div class="card" style="margin-top: 18px;">
-        <h3 style="font-size: 15px; font-weight: 800; margin-bottom: 10px;">GST Tax Invoices</h3>
+        <h3 style="font-size: 15px; font-weight: 800; margin-bottom: 10px;">GST Tax Invoices (Subscriptions &amp; Credit Packages)</h3>
         <div class="data-table-wrap">
           <table class="data-table">
-            <thead><tr><th>Invoice #</th><th>Date</th><th>Total</th><th>Status</th><th>Download</th></tr></thead>
+            <thead><tr><th>Invoice #</th><th>Type</th><th>Date</th><th>Total</th><th>Status</th><th>Download</th></tr></thead>
             <tbody id="subInvoicesBody">
-              <tr><td colspan="5" style="text-align: center; color: var(--text-subtle);">Loading invoices...</td></tr>
+              <tr><td colspan="6" style="text-align: center; color: var(--text-subtle);">Loading invoices...</td></tr>
             </tbody>
           </table>
         </div>
