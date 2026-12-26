@@ -65,8 +65,11 @@ data/*
 # DOCUMENTATION AND SYSTEM REPORTS (ENTIRE FOLDER)
 # ==================================================
 
-docs/
-docs/**
+# Track required runtime/test docs while ignoring remaining docs/
+!docs/
+docs/*
+!docs/architecture_diagram.html
+!docs/API_LIMITS.md
 
 # ==================================================
 # ARCHIVED AND BACKUP DIRECTORIES
@@ -97,6 +100,8 @@ AWS_SAAS_DEPLOYMENT_PLAN.*
 METRICS_REPORT.md
 upgraded_autonomous_system_architecture.md
 architecture_diagram.*
+!architecture_diagram.svg
+!docs/architecture_diagram.html
 ARCHITECTURE.md
 
 # Internal report generation scripts

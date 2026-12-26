@@ -1,0 +1,212 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 920" width="1400" height="920" role="img" aria-labelledby="title desc">
+  <title id="title">Dakini AI Geographical Scraping &amp; SaaS Platform Architecture</title>
+  <desc id="desc">Two-system architecture: System 1 Geographical Lead Scraper, System 2 Customer Discovery Engine (6-stage LangGraph) and AI Personalized Email Outreach, shared SaaS Auth/Quotas/Billing/Observability layer, Supabase PostgreSQL primary database with SQLite WAL local fallback, and external API integrations.</desc>
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .title { font: 700 24px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; fill: #0f172a; }
+      .subtitle { font: 400 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; fill: #475569; }
+      .layer { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; rx: 14; }
+      .layer-violet { fill: #f5f3ff; stroke: #c4b5fd; stroke-width: 1.5; rx: 14; }
+      .layer-blue { fill: #eff6ff; stroke: #93c5fd; stroke-width: 1.5; rx: 14; }
+      .layer-green { fill: #f0fdf4; stroke: #86efac; stroke-width: 1.5; rx: 14; }
+      .layer-amber { fill: #fffbeb; stroke: #fcd34d; stroke-width: 1.5; rx: 14; }
+      .layer-title { font: 700 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; fill: #0f172a; letter-spacing: 0.4px; }
+      .box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.25; rx: 8; }
+      .box-accent { fill: #ede9fe; stroke: #a78bfa; stroke-width: 1.25; rx: 8; }
+      .box-db { fill: #dcfce7; stroke: #22c55e; stroke-width: 1.5; rx: 10; }
+      .box-ext { fill: #ffffff; stroke: #94a3b8; stroke-width: 1.25; stroke-dasharray: 5,3; rx: 8; }
+      .box-title { font: 700 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; fill: #0f172a; }
+      .box-text { font: 400 10.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; fill: #334155; }
+      .badge { font: 600 10px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; fill: #5b21b6; }
+      .arrow { stroke: #64748b; stroke-width: 1.6; fill: none; marker-end: url(#ah); }
+      .arrow-accent { stroke: #7c3aed; stroke-width: 1.8; fill: none; marker-end: url(#ah-v); }
+    </style>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <marker id="ah-v" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1400" height="920"/>
+
+  <!-- Header -->
+  <text class="title" x="40" y="46">Dakini AI — Geographical Scraping &amp; SaaS Platform Architecture</text>
+  <text class="subtitle" x="40" y="68">2-System Design (System 1: Geo Lead Scraper · System 2: LangGraph CDE + AI Email Outreach) · Primary DB: Supabase PostgreSQL (29 Tables + RLS) · FastAPI Gateway</text>
+
+  <!-- Layer 1: Presentation -->
+  <rect class="layer" x="40" y="92" width="1320" height="96"/>
+  <text class="layer-title" x="58" y="116">PRESENTATION LAYER (SAME-ORIGIN FRONTENDS)</text>
+  <rect class="box-accent" x="58" y="126" width="600" height="48"/>
+  <text class="box-title" x="74" y="147">Static HTML / CSS / ES6 JS UI (app/static/*)</text>
+  <text class="box-text" x="74" y="164">/ (Scraper + Outreach) · /login · /signup · /pricing · /usage · /subscription · /profile · /api-docs · /privacy · /terms · /refund</text>
+
+  <rect class="box-accent" x="682" y="126" width="380" height="48"/>
+  <text class="box-title" x="698" y="147">React 19 + Vite 6 + Tailwind v4 SPA</text>
+  <text class="box-text" x="698" y="164">/cde Workbench (frontend/src -> frontend/dist) · Protected by Session</text>
+
+  <rect class="box" x="1086" y="126" width="256" height="48"/>
+  <text class="box-title" x="1102" y="147">API &amp; Ops Consumers</text>
+  <text class="box-text" x="1102" y="164">/docs (OpenAPI) · /metrics (Prometheus) · Webhooks</text>
+
+  <!-- Layer 2: FastAPI Gateway & Security Middleware -->
+  <rect class="layer-violet" x="40" y="212" width="1320" height="128"/>
+  <text class="layer-title" x="58" y="236">FASTAPI GATEWAY, SECURITY &amp; OBSERVABILITY MIDDLEWARE (app/main.py)</text>
+
+  <rect class="box" x="58" y="246" width="1284" height="28"/>
+  <text class="badge" x="74" y="264">CORSMiddleware (Env-driven) · PayloadSizeLimitMiddleware (413) · ProxyAwareRateLimitMiddleware (429 + Retry-After) · ExecutionLoggingMiddleware (X-Request-ID) · GracefulCancellationMiddleware · Sentry · /metrics</text>
+
+  <rect class="box" x="58" y="284" width="242" height="44"/>
+  <text class="box-title" x="72" y="303">Auth Router (/api/auth/*)</text>
+  <text class="box-text" x="72" y="319">app/auth_api.py · GoTrue JWT / local</text>
+
+  <rect class="box" x="316" y="284" width="252" height="44"/>
+  <text class="box-title" x="330" y="303">SaaS &amp; Billing (/api/*)</text>
+  <text class="box-text" x="330" y="319">app/saas_api.py · Plans · Invoices · Hooks</text>
+
+  <rect class="box" x="584" y="284" width="252" height="44"/>
+  <text class="box-title" x="598" y="303">System 1 Core Routes</text>
+  <text class="box-text" x="598" y="319">/api/scrape · /runs · /export · /crm · /settings</text>
+
+  <rect class="box" x="852" y="284" width="236" height="44"/>
+  <text class="box-title" x="866" y="303">System 2A CDE (/api/cde/*)</text>
+  <text class="box-text" x="866" y="319">app/cde/api.py · Runs · Clients · ICPs</text>
+
+  <rect class="box" x="1104" y="284" width="238" height="44"/>
+  <text class="box-title" x="1118" y="303">System 2B Email (/api/email/*)</text>
+  <text class="box-text" x="1118" y="319">app/email_outreach/api.py · Campaigns</text>
+
+  <!-- Arrows Presentation -> Gateway -->
+  <line class="arrow" x1="358" y1="174" x2="358" y2="212"/>
+  <line class="arrow" x1="872" y1="174" x2="872" y2="212"/>
+  <line class="arrow" x1="1214" y1="174" x2="1214" y2="212"/>
+
+  <!-- Layer 3: Core Two Systems -->
+  <rect class="layer-blue" x="40" y="366" width="440" height="232"/>
+  <text class="layer-title" x="58" y="390">SYSTEM 1 — GEOGRAPHICAL LEAD SCRAPER</text>
+  <rect class="box" x="58" y="404" width="404" height="40"/>
+  <text class="box-title" x="72" y="422">Orchestrator &amp; Autonomous Worker</text>
+  <text class="box-text" x="72" y="437">query_generator.py · orchestrator.py · autonomous_worker.py</text>
+
+  <rect class="box" x="58" y="452" width="404" height="40"/>
+  <text class="box-title" x="72" y="470">Discovery &amp; SSRF-Safe Crawling</text>
+  <text class="box-text" x="72" y="485">Bing · Yahoo India · DDG HTML/Lite · crawl_policy.py · max 3 pages</text>
+
+  <rect class="box" x="58" y="500" width="404" height="40"/>
+  <text class="box-title" x="72" y="518">Extract · Classify · Verify · Dedupe · Score</text>
+  <text class="box-text" x="72" y="533">Gemini + Regex · PIN/STD · IndexedDeduplicator · 0-100 Rubric</text>
+
+  <rect class="box" x="58" y="548" width="404" height="36"/>
+  <text class="box-title" x="72" y="570">Exports (CSV / XLSX) &amp; CRM / Webhook Batch Stream</text>
+
+  <!-- System 2 Combined -->
+  <rect class="layer-green" x="502" y="366" width="858" height="232"/>
+  <text class="layer-title" x="520" y="390">SYSTEM 2 — CUSTOMER DISCOVERY ENGINE (CDE) &amp; ASSOCIATED AI EMAIL OUTREACH</text>
+
+  <!-- 2A -->
+  <rect class="box" x="520" y="404" width="414" height="180"/>
+  <text class="box-title" x="536" y="424">2A · LangGraph 6-Stage CDE (app/cde/ · Zero Email Code)</text>
+  <rect class="box-accent" x="536" y="436" width="120" height="36"/>
+  <text class="box-text" x="546" y="458">1. Discovery</text>
+  <rect class="box-accent" x="666" y="436" width="120" height="36"/>
+  <text class="box-text" x="676" y="458">2. Research</text>
+  <rect class="box-accent" x="796" y="436" width="122" height="36"/>
+  <text class="box-text" x="806" y="458">3. Decision Makers</text>
+  <rect class="box-accent" x="536" y="482" width="120" height="36"/>
+  <text class="box-text" x="546" y="504">4. Qualification</text>
+  <rect class="box-accent" x="666" y="482" width="120" height="36"/>
+  <text class="box-text" x="676" y="504">5. Verification</text>
+  <rect class="box-accent" x="796" y="482" width="122" height="36"/>
+  <text class="box-text" x="806" y="504">6. Reporting (13 sec)</text>
+  <text class="box-text" x="536" y="542">supervisor.py: Semaphore(2) · max 2 retries · icp_hash dedupe (0 cr)</text>
+  <text class="box-text" x="536" y="558">evidence.py · checks.py · client_discovery.py · crm_sync.py · metrics.py</text>
+  <text class="box-text" x="536" y="574">Unified Priority: 0.35 x Scraper + 0.65 x CDE (cap 69.9 on conflicts)</text>
+
+  <!-- 2B -->
+  <rect class="box" x="954" y="404" width="388" height="180"/>
+  <text class="box-title" x="970" y="424">2B · AI Personalized Email Outreach (app/email_outreach/)</text>
+  <text class="box-text" x="970" y="448">1. Eligibility Gate: syntax · evidence · suppression · 30d cooldown</text>
+  <text class="box-text" x="970" y="468">2. Grounded Draft: reuses app/cde/llm.py + template fallback</text>
+  <text class="box-text" x="970" y="488">3. Safety Guards: no placeholders, hype, or unverified DM greeting</text>
+  <text class="box-text" x="970" y="508">4. Manual Review &amp; Approval (approval_status = approved)</text>
+  <text class="box-text" x="970" y="528">5. Durable Queue: 6 pre-send guards · transmitting_smtp lock</text>
+  <text class="box-text" x="970" y="548">6. Exponential Backoff + Ambiguous Crash Guard (no double-send)</text>
+  <text class="box-text" x="970" y="568">7. Permanent Unsubscribe · Follow-ups · Analytics (50/day cap)</text>
+
+  <!-- Arrows Gateway -> Systems & Handoffs -->
+  <line class="arrow" x1="710" y1="328" x2="260" y2="366"/>
+  <line class="arrow" x1="970" y1="328" x2="727" y2="404"/>
+  <line class="arrow" x1="1223" y1="328" x2="1148" y2="404"/>
+  <line class="arrow-accent" x1="480" y1="510" x2="520" y2="510"/>
+  <line class="arrow-accent" x1="934" y1="494" x2="954" y2="494"/>
+
+  <!-- Layer 4: Persistence & Shared Services -->
+  <rect class="layer-amber" x="40" y="626" width="1320" height="122"/>
+  <text class="layer-title" x="58" y="650">DATA, BILLING &amp; OBSERVABILITY LAYER</text>
+
+  <rect class="box-db" x="58" y="662" width="380" height="70"/>
+  <text class="box-title" x="74" y="684">Supabase PostgreSQL (Primary &amp; Ultimate DB)</text>
+  <text class="box-text" x="74" y="702">supabase_schema.sql · 29 Tables · Indexes · Service-Role RLS</text>
+  <text class="box-text" x="74" y="718">Local fallback: SQLite WAL (data/dakini_discovery.db) if USE_SUPABASE=false</text>
+
+  <rect class="box" x="458" y="662" width="310" height="70"/>
+  <text class="box-title" x="474" y="684">SaaS Billing, Quotas &amp; GST Invoices</text>
+  <text class="box-text" x="474" y="702">plans.py · usage.py (BEGIN IMMEDIATE ledger)</text>
+  <text class="box-text" x="474" y="718">payment.py (Razorpay Orders + HMAC) · invoices.py</text>
+
+  <rect class="box" x="788" y="662" width="286" height="70"/>
+  <text class="box-title" x="804" y="684">Structured Logging &amp; Tracing</text>
+  <text class="box-text" x="804" y="702">Stdout JSON · Rotating JSONL (5MB x 3)</text>
+  <text class="box-text" x="804" y="718">500-Entry Ring Buffer · Secret Redaction</text>
+
+  <rect class="box" x="1094" y="662" width="248" height="70"/>
+  <text class="box-title" x="1110" y="684">Local File Artifacts</text>
+  <text class="box-text" x="1110" y="702">data/exports/&lt;user_id&gt;/*.csv|xlsx</text>
+  <text class="box-text" x="1110" y="718">data/evidence/ · data/invoices/</text>
+
+  <!-- Arrows Systems -> Data -->
+  <line class="arrow" x1="260" y1="598" x2="248" y2="662"/>
+  <line class="arrow" x1="727" y1="584" x2="613" y2="662"/>
+  <line class="arrow" x1="1148" y1="584" x2="931" y2="662"/>
+
+  <!-- Layer 5: External Services -->
+  <rect class="layer" x="40" y="772" width="1320" height="110"/>
+  <text class="layer-title" x="58" y="796">EXTERNAL SERVICES &amp; THIRD-PARTY INTEGRATIONS</text>
+
+  <rect class="box-ext" x="58" y="808" width="204" height="58"/>
+  <text class="box-title" x="72" y="829">Supabase Cloud</text>
+  <text class="box-text" x="72" y="846">GoTrue /auth/v1/*</text>
+  <text class="box-text" x="72" y="860">PostgREST /rest/v1/*</text>
+
+  <rect class="box-ext" x="278" y="808" width="212" height="58"/>
+  <text class="box-title" x="292" y="829">Google Gemini REST API</text>
+  <text class="box-text" x="292" y="846">gemini-3.5-flash-lite</text>
+  <text class="box-text" x="292" y="860">x-goog-api-key header</text>
+
+  <rect class="box-ext" x="506" y="808" width="212" height="58"/>
+  <text class="box-title" x="520" y="829">Public Web Sources</text>
+  <text class="box-text" x="520" y="846">Bing · Yahoo India · DDG</text>
+  <text class="box-text" x="520" y="860">Target sites (robots.txt)</text>
+
+  <rect class="box-ext" x="734" y="808" width="202" height="58"/>
+  <text class="box-title" x="748" y="829">Razorpay / Stripe</text>
+  <text class="box-text" x="748" y="846">Orders API &amp; Webhooks</text>
+  <text class="box-text" x="748" y="860">HMAC-SHA256 Verified</text>
+
+  <rect class="box-ext" x="952" y="808" width="194" height="58"/>
+  <text class="box-title" x="966" y="829">SMTP Relay &amp; CRM</text>
+  <text class="box-text" x="966" y="846">STARTTLS / SSL Email</text>
+  <text class="box-text" x="966" y="860">HubSpot · Zoho · Hooks</text>
+
+  <rect class="box-ext" x="1162" y="808" width="180" height="58"/>
+  <text class="box-title" x="1176" y="829">Sentry / Prometheus</text>
+  <text class="box-text" x="1176" y="846">Traces &amp; Errors (opt.)</text>
+  <text class="box-text" x="1176" y="860">Metrics Scraping</text>
+
+  <!-- Arrows Data -> External -->
+  <line class="arrow" x1="248" y1="732" x2="160" y2="808"/>
+  <line class="arrow" x1="613" y1="732" x2="835" y2="808"/>
+  <line class="arrow" x1="931" y1="732" x2="1252" y2="808"/>
+</svg>

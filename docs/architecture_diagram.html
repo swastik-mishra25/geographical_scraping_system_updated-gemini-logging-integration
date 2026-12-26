@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dakini AI — System Architecture Diagram</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --violet: #ede9fe;
+      --violet-btn: #c4b5fd;
+      --violet-hover: #a78bfa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1440px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+    }
+    h1 { font-size: 20px; font-weight: 700; }
+    p.sub { font-size: 13px; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, a.btn {
+      appearance: none;
+      border: 1px solid #a78bfa;
+      background: var(--violet-btn);
+      color: #0f172a;
+      font-weight: 600;
+      font-size: 13px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    button:hover, a.btn:hover { background: var(--violet-hover); color: #fff; }
+    button.ghost, a.ghost { background: var(--card); border-color: var(--border); color: var(--text); }
+    .canvas-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      overflow: auto;
+    }
+    #diagramImg {
+      display: block;
+      max-width: none;
+      width: 100%;
+      height: auto;
+      transform-origin: top left;
+      transition: width 0.15s ease;
+    }
+    .legend {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+    }
+    .leg-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 13px;
+    }
+    .leg-card strong { display: block; margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Dakini AI — Interactive System Architecture Viewer</h1>
+        <p class="sub">2-System Architecture (Geo Lead Scraper + 6-Stage LangGraph CDE &amp; Email Outreach) · Primary DB: Supabase PostgreSQL (29 Tables + RLS)</p>
+      </div>
+      <div class="actions">
+        <button class="ghost" onclick="zoom(0.85)">Zoom −</button>
+        <button class="ghost" onclick="zoom(1.0, true)">Fit</button>
+        <button class="ghost" onclick="zoom(1.2)">Zoom +</button>
+        <a class="btn" href="/architecture.svg" download="dakini_autonomous_architecture.svg">Download SVG</a>
+        <button onclick="exportPng()">Export PNG</button>
+        <a class="btn ghost" href="/">← Dashboard</a>
+      </div>
+    </header>
+
+    <div class="canvas-card">
+      <img id="diagramImg" src="/architecture.svg" alt="Dakini AI System Architecture Diagram" />
+    </div>
+
+    <div class="legend">
+      <div class="leg-card"><strong>System 1 — Geographical Lead Scraper (/)</strong>Public-web discovery (Bing, Yahoo India, DuckDuckGo), SSRF-safe crawl, Gemini + regex extraction, PIN/STD verification, deduplication, 100-pt scoring, CSV/XLSX &amp; CRM sync.</div>
+      <div class="leg-card"><strong>System 2A — LangGraph CDE (/cde)</strong>6-stage sequential research pipeline (Discovery, Research, Decision Makers, Qualification, Verification, Reporting) + Client Finder. Zero email-sending code inside <code>app/cde/</code>.</div>
+      <div class="leg-card"><strong>System 2B — AI Email Outreach</strong>Consumes CDE dossiers, tiers, decision-makers &amp; conflicts. Manual approval default, 6 pre-send guards, <code>transmitting_smtp</code> crash-safety lock, permanent opt-out suppression.</div>
+      <div class="leg-card"><strong>Primary Database &amp; Production Controls</strong>Supabase PostgreSQL (<code>supabase_schema.sql</code>, 29 tables + RLS; SQLite WAL local fallback). Rate limiting (429), payload cap (413), CORS, Razorpay + GST invoices, Sentry &amp; Prometheus.</div>
+    </div>
+  </div>
+
+  <script>
+    let scale = 100;
+    const img = document.getElementById("diagramImg");
+    function zoom(factor, reset = false) {
+      scale = reset ? 100 : Math.max(50, Math.min(240, Math.round(scale * factor)));
+      img.style.width = scale + "%";
+    }
+    function exportPng() {
+      const image = new Image();
+      image.crossOrigin = "anonymous";
+      image.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 2800;
+        canvas.height = 1840;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const a = document.createElement("a");
+        a.download = "dakini_autonomous_architecture.png";
+        a.href = canvas.toDataURL("image/png");
+        a.click();
+      };
+      image.src = "/architecture.svg";
+    }
+  </script>
+</body>
+</html>
