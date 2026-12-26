@@ -19,6 +19,9 @@ class ScrapeRequest(BaseModel):
     icp_id: str = ""
     icp_profile: Optional[Dict[str, Any]] = None
     tenant_id: str = "default"
+    keywords: str = ""
+    job_title: str = ""
+    company_size: str = ""
 
 
 class Lead(BaseModel):
@@ -90,6 +93,9 @@ class CampaignStartRequest(BaseModel):
     icp_id: str = ""
     icp_profile: Optional[Dict[str, Any]] = None
     tenant_id: str = "default"
+    keywords: str = ""
+    job_title: str = ""
+    company_size: str = ""
 
 
 class CampaignStatusResponse(BaseModel):

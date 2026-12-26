@@ -78,9 +78,11 @@
       <div class="top-meta">
         <a href="/" class="status-badge" style="text-decoration: none;">🔍 Scraper</a>
         <a href="/cde" class="status-badge" style="text-decoration: none;">🧠 CDE</a>
+        <a href="/credits" class="status-badge" style="text-decoration: none; background: #faf8ff;">🪙 <span id="hdrCreditsText">Buy Credits</span></a>
         <a href="/pricing" class="status-badge" style="text-decoration: none; background: var(--violet-bg);">💎 Pricing</a>
+        <a href="/help" class="status-badge" style="text-decoration: none;">❓ Help</a>
         <a href="/api-docs" class="status-badge" style="text-decoration: none;">📘 API Limits</a>
-        <button type="button" class="status-badge" style="cursor: pointer; background: #ffffff;" onclick="dakiniLogout()">Logout</button>
+        <button id="btnHeaderLogout" type="button" class="status-badge" style="cursor: pointer; background: #ffffff;" onclick="dakiniLogout()">Logout</button>
       </div>
     </header>
 
@@ -147,6 +149,16 @@
         </div>
       </div>
 
+      <div class="card" style="margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+        <div>
+          <h3 style="font-size: 15px; font-weight: 800;">PAYG Credit Wallet</h3>
+          <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+            Balance: <strong id="walletBalText">0</strong> credits · Lifetime purchased: <strong id="walletPurchText">0</strong>
+          </div>
+        </div>
+        <a href="/credits" class="btn-action-sm btn-violet-solid" style="text-decoration: none; padding: 9px 16px;">🪙 Buy More Credits →</a>
+      </div>
+
       <div class="card">
         <h3 style="font-size: 15px; font-weight: 800; margin-bottom: 10px;">Recent Credit Ledger</h3>
         <div class="data-table-wrap">
@@ -208,6 +220,18 @@
           </div>
         </div>
       </div>
+
+      <div class="card" style="margin-top: 18px;">
+        <h3 style="font-size: 15px; font-weight: 800; margin-bottom: 10px;">GST Tax Invoices</h3>
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Invoice #</th><th>Date</th><th>Total</th><th>Status</th><th>Download</th></tr></thead>
+            <tbody id="subInvoicesBody">
+              <tr><td colspan="5" style="text-align: center; color: var(--text-subtle);">Loading invoices...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <!-- TAB 3: PROFILE & SCRAPING HISTORY -->
@@ -257,7 +281,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" style="margin-bottom: 18px;">
         <h3 style="font-size: 15px; font-weight: 800; margin-bottom: 10px;">Your Scraping Run History</h3>
         <div class="data-table-wrap">
           <table class="data-table">
@@ -269,19 +293,85 @@
                 <th>Status</th>
                 <th>Validated Leads</th>
                 <th>Started (UTC)</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody id="profileHistoryBody">
-              <tr><td colspan="6" style="text-align: center; color: var(--text-subtle);">Loading history...</td></tr>
+              <tr><td colspan="7" style="text-align: center; color: var(--text-subtle);">Loading history...</td></tr>
             </tbody>
           </table>
         </div>
       </div>
+
+      <div class="outreach-two-col" style="margin-bottom: 18px;">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <h3 style="font-size: 15px; font-weight: 800;">Saved Lead Lists</h3>
+            <div style="display:flex;gap:6px;">
+              <input id="acctNewListName" class="form-input" placeholder="New list name" style="padding:5px 8px;font-size:12px;" />
+              <button type="button" class="btn-action-sm btn-violet-solid" onclick="createAcctList()">+ Create</button>
+            </div>
+          </div>
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead><tr><th>List Name</th><th>Leads</th><th>Actions</th></tr></thead>
+              <tbody id="acctSavedListsBody"><tr><td colspan="3" style="text-align:center;color:var(--text-subtle);">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="font-size: 15px; font-weight: 800; margin-bottom: 10px;">Export History (Free Re-Download)</h3>
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Date</th><th>Type</th><th>City</th><th>Rows</th><th>Download</th></tr></thead>
+              <tbody id="acctExportsBody"><tr><td colspan="5" style="text-align:center;color:var(--text-subtle);">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="outreach-two-col" style="margin-bottom: 18px;">
+        <div class="card">
+          <h3 style="font-size: 15px; font-weight: 800; margin-bottom: 10px;">Reported Invalid Leads (Disputes)</h3>
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Date</th><th>Company ID</th><th>Field</th><th>Status</th><th>Refund</th></tr></thead>
+              <tbody id="acctDisputesBody"><tr><td colspan="5" style="text-align:center;color:var(--text-subtle);">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <h3 style="font-size: 15px; font-weight: 800;">Personal API Keys</h3>
+            <div style="display:flex;gap:6px;">
+              <input id="acctNewKeyName" class="form-input" placeholder="Key label" style="padding:5px 8px;font-size:12px;" />
+              <button type="button" class="btn-action-sm btn-violet-solid" onclick="createAcctApiKey()">+ Generate</button>
+            </div>
+          </div>
+          <div id="acctNewKeyReveal" style="display:none;margin-bottom:8px;padding:8px 10px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:6px;font-size:12px;word-break:break-all;"></div>
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Name</th><th>Prefix</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="acctApiKeysBody"><tr><td colspan="4" style="text-align:center;color:var(--text-subtle);">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
     </section>
+
+    <footer style="margin:24px 0 12px;padding-top:12px;border-top:1px solid var(--border-light);display:flex;justify-content:center;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text-subtle);">
+      <a href="/terms" style="color:#6d28d9;text-decoration:none;font-weight:600;">Terms</a>
+      <a href="/privacy" style="color:#6d28d9;text-decoration:none;font-weight:600;">Privacy</a>
+      <a href="/refund" style="color:#6d28d9;text-decoration:none;font-weight:600;">Refunds</a>
+      <a href="/billing-policy" style="color:#6d28d9;text-decoration:none;font-weight:600;">Billing Policy</a>
+      <a href="/help" style="color:#6d28d9;text-decoration:none;font-weight:600;">Support &amp; FAQ</a>
+    </footer>
   </div>
 
-  <script src="/static/auth_client.js?v=1.0.0"></script>
-  <script src="/static/account.js?v=1.0.0"></script>
+  <script src="/static/auth_client.js?v=1.1.0"></script>
+  <script src="/static/account.js?v=1.1.0"></script>
 </body>
 
 </html>

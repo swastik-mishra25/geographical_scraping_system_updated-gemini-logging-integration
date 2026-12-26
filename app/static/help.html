@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dakini AI — Support &amp; FAQ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css?v=3.3.0" />
+  <style>
+    .faq-item { border: 1px solid var(--border-light); border-radius: var(--radius-sm); padding: 14px 16px; margin-bottom: 10px; background: var(--surface-card); }
+    .faq-item summary { font-weight: 800; font-size: 14px; color: var(--text-black); cursor: pointer; }
+    .faq-item p { font-size: 13px; color: var(--text-muted); margin-top: 8px; line-height: 1.55; }
+    .policy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 12px; }
+    .policy-tile { display: block; text-decoration: none; padding: 12px 14px; border: 1px solid var(--border-light); border-radius: var(--radius-sm); background: var(--surface-subtle); color: var(--text-black); font-weight: 700; font-size: 13px; }
+    .policy-tile:hover { border-color: #7c3aed; background: #faf8ff; }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <header class="top-bar">
+      <a href="/" class="brand-group" style="text-decoration: none;">
+        <div class="brand-icon">⚡</div>
+        <div>
+          <div class="brand-title">Dakini AI — <span>Support &amp; FAQ</span></div>
+          <div class="brand-subtitle">Quick Answers, Policies &amp; Account Help</div>
+        </div>
+      </a>
+      <div class="top-meta">
+        <a href="/" class="status-badge" style="text-decoration: none;">← Dashboard</a>
+        <a href="/credits" class="status-badge" style="text-decoration: none;">🪙 Buy Credits</a>
+        <a href="/pricing" class="status-badge" style="text-decoration: none;">💎 Pricing</a>
+      </div>
+    </header>
+
+    <main>
+      <div class="card" style="margin-bottom: 18px;">
+        <h1 style="font-size: 21px; font-weight: 800; margin-bottom: 6px;">Frequently Asked Questions</h1>
+        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">Need direct help? Email <a href="mailto:support@dakini-ai.com" style="color: #6d28d9; font-weight: 700;">support@dakini-ai.com</a>.</p>
+
+        <details class="faq-item" open>
+          <summary>How do scraping credits work?</summary>
+          <p>Each delivered qualified business lead costs <strong>1 credit</strong>. When you start a search, credits are reserved on the backend. Unused or failed lead reservations are automatically refunded when the run finishes. CSV and Excel exports cost <strong>0 scraping credits</strong>.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Can I preview leads before spending credits?</summary>
+          <p>Yes. Click <strong>Preview Matching Leads</strong> on the dashboard to see cached match counts and masked contact previews (e.g., <code>j***@company.com</code>) plus the estimated credit requirement — without deducting credits.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Am I charged twice if I re-run a search containing leads I already unlocked?</summary>
+          <p>Previously unlocked leads are tracked per user (<code>user_unlocked_leads</code>) and shown in the preview estimator so duplicate unlock charges are avoided.</p>
+        </details>
+        <details class="faq-item">
+          <summary>What happens if a lead has an invalid email or phone number?</summary>
+          <p>Click <strong>Report</strong> on any row in the results table to flag the invalid field and reason. Disputes appear under your Account Console (<strong>Profile &amp; History → Reported Leads</strong>) where eligible refunds are credited to your wallet after review.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Does clicking Confirm on /checkout charge my card?</summary>
+          <p>No. The checkout page displays the server-calculated order summary and GST breakdown only. Live payment processing is not connected on that page, and credits are never added unless a payment gateway confirms a transaction via verified webhook.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Are email addresses and phone numbers live-pinged?</summary>
+          <p>No. Contact validation checks syntax, Indian mobile/STD/PIN formatting, and evidence from publicly accessible official websites. It does not perform paid HLR telecom pings or live SMTP mailbox verification.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Where do I manage API keys, saved lists, exports, and GST invoices?</summary>
+          <p>Open your <a href="/profile" style="color: #6d28d9; font-weight: 700;">Account Console</a> for Saved Lists, Export History, Reported Leads, Personal API Keys, and Password settings, or <a href="/subscription" style="color: #6d28d9; font-weight: 700;">Subscription</a> for Billing History and GST invoice downloads (once verified payments exist).</p>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2 style="font-size: 16px; font-weight: 800;">Policies &amp; Documentation</h2>
+        <div class="policy-grid">
+          <a class="policy-tile" href="/terms">Terms of Service →</a>
+          <a class="policy-tile" href="/privacy">Privacy Policy →</a>
+          <a class="policy-tile" href="/refund">Refund &amp; Cancellation →</a>
+          <a class="policy-tile" href="/billing-policy">Credits &amp; Billing Policy →</a>
+          <a class="policy-tile" href="/cookies">Cookie Policy →</a>
+          <a class="policy-tile" href="/acceptable-use">Acceptable Use Policy →</a>
+          <a class="policy-tile" href="/api-docs">API Limits Documentation →</a>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+
+</html>

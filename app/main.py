@@ -454,6 +454,50 @@ def refund_policy_page():
     return HTMLResponse(render_legal_page("refund"))
 
 
+@app.get("/billing-policy", include_in_schema=False)
+def billing_policy_page():
+    return HTMLResponse(render_legal_page("billing-policy"))
+
+
+@app.get("/credits", include_in_schema=False)
+def credits_page():
+    """Serve the dedicated Buy Credits / Credit Packages page."""
+    return FileResponse(
+        STATIC_DIR / "credits.html",
+        headers={
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+            "Expires": "0",
+        },
+    )
+
+
+@app.get("/checkout", include_in_schema=False)
+def checkout_page():
+    """Serve the simple Credit Checkout Order Summary page (no Razorpay SDK added)."""
+    return FileResponse(
+        STATIC_DIR / "checkout.html",
+        headers={
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+            "Expires": "0",
+        },
+    )
+
+
+@app.get("/help", include_in_schema=False)
+def help_faq_page():
+    """Serve the Support, FAQ & Policies overview page."""
+    return FileResponse(
+        STATIC_DIR / "help.html",
+        headers={
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+            "Expires": "0",
+        },
+    )
+
+
 @app.get("/cookies", include_in_schema=False)
 def cookie_policy_page():
     return HTMLResponse(render_legal_page("cookies"))
@@ -581,6 +625,23 @@ def scrape(request: ScrapeRequest, current_user: dict[str, Any] = Depends(get_cu
             status=settle_status,
             db_path=db_file,
         )
+
+        # Record per-user unlocked leads & completion notification
+        try:
+            from app.services.product_features import create_notification, record_unlocked_leads
+            cids = [str(l.get("company_id") or "") for l in (result.get("leads") or []) if l.get("company_id")]
+            if cids:
+                record_unlocked_leads(uid, cids, run_id=result.get("run_id", ""), db_path=db_file)
+            create_notification(
+                user_id=uid,
+                kind="success" if delivered_leads > 0 else "info",
+                title=f"Scrape finished: {request.city}",
+                message=f"Found {delivered_leads} lead(s) for {request.category} in {request.city}. Unused credits refunded automatically.",
+                link_url="/",
+                db_path=db_file,
+            )
+        except Exception:
+            pass
 
         eff_camp_id = result.get("campaign_id") or result.get("run_id", "")
         if eff_camp_id:
@@ -808,10 +869,39 @@ def _fetch_user_companies_for_export(user_id: str, city: str = "", phone_only: b
         conn.close()
 
 
+def _enforce_export_verification(current_user: dict[str, Any]) -> None:
+    from app.services.product_features import is_export_verification_required
+    if is_export_verification_required() and not bool(current_user.get("email_verified")):
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "email_verification_required_for_export",
+                "message": "Please verify your email address before exporting leads.",
+            },
+        )
+
+
+def _log_export_safe(user_id: str, export_type: str, city: str, row_count: int, download_url: str) -> None:
+    try:
+        from app.services.product_features import record_export
+        record_export(
+            user_id=user_id,
+            export_type=export_type,
+            city=city,
+            row_count=row_count,
+            download_url=download_url,
+            credits_charged=0,
+            db_path=os.getenv("DATABASE_PATH", DATABASE_PATH) or DATABASE_PATH,
+        )
+    except Exception:
+        pass
+
+
 @app.get("/api/export/excel")
 def download_excel_export(city: str = "", current_user: dict[str, Any] = Depends(get_current_user)):
     """Download the authenticated user's leads as a native Excel spreadsheet (.xlsx)."""
     from app.services.exporter import export_excel
+    _enforce_export_verification(current_user)
     uid = str(current_user["user_id"])
     try:
         consume_export_quota(uid, export_format="xlsx", db_path=os.getenv("DATABASE_PATH", DATABASE_PATH) or DATABASE_PATH)
@@ -820,6 +910,8 @@ def download_excel_export(city: str = "", current_user: dict[str, Any] = Depends
     leads = _fetch_user_companies_for_export(uid, city=city)
     slug = f"{city.strip().lower().replace(' ', '_')}_" if city.strip() else ""
     out_path = export_excel(leads, f"exports/{uid}/{slug}companies_leads.xlsx")
+    dl_url = f"/api/export/excel?city={city.strip()}" if city.strip() else "/api/export/excel"
+    _log_export_safe(uid, "xlsx", city.strip(), len(leads), dl_url)
     return FileResponse(
         out_path,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -832,6 +924,7 @@ def download_excel_export(city: str = "", current_user: dict[str, Any] = Depends
 def download_discovery_csv(current_user: dict[str, Any] = Depends(get_current_user)):
     """Download discovered candidate data scoped to the authenticated user's cities/runs."""
     from app.services.exporter import export_discovery_csv
+    _enforce_export_verification(current_user)
     uid = str(current_user["user_id"])
     try:
         consume_export_quota(uid, export_format="csv", db_path=os.getenv("DATABASE_PATH", DATABASE_PATH) or DATABASE_PATH)
@@ -856,6 +949,7 @@ def download_discovery_csv(current_user: dict[str, Any] = Depends(get_current_us
         for c in user_companies
     ]
     out_path = export_discovery_csv(records, f"exports/{uid}/discovery_data.csv")
+    _log_export_safe(uid, "discovery_csv", "", len(records), "/api/export/discovery/csv")
     return FileResponse(
         out_path,
         media_type="text/csv",
@@ -873,6 +967,7 @@ def download_discovery_excel(current_user: dict[str, Any] = Depends(get_current_
 def download_companies_csv(city: str = "", current_user: dict[str, Any] = Depends(get_current_user)):
     """Download the authenticated user's companies as CSV, optionally filtered by city."""
     from app.services.exporter import export_csv
+    _enforce_export_verification(current_user)
     uid = str(current_user["user_id"])
     try:
         consume_export_quota(uid, export_format="csv", db_path=os.getenv("DATABASE_PATH", DATABASE_PATH) or DATABASE_PATH)
@@ -881,6 +976,8 @@ def download_companies_csv(city: str = "", current_user: dict[str, Any] = Depend
     leads = _fetch_user_companies_for_export(uid, city=city)
     slug = f"{city.strip().lower().replace(' ', '_')}_" if city.strip() else ""
     out_path = export_csv(leads, f"exports/{uid}/{slug}companies_leads.csv")
+    dl_url = f"/api/export/companies?city={city.strip()}" if city.strip() else "/api/export/companies"
+    _log_export_safe(uid, "companies_csv", city.strip(), len(leads), dl_url)
     return FileResponse(
         out_path,
         media_type="text/csv",
@@ -1489,6 +1586,9 @@ app.include_router(
     prefix="/api",
     tags=["SaaS Subscriptions & Usage"],
 )
+
+from app.product_api import router as product_enhancements_router
+app.include_router(product_enhancements_router)
 
 # =========================================================================
 # AI-Powered Personalized Email Outreach Integration

@@ -31,7 +31,12 @@
       </div>
       <div class="top-meta">
         <a href="/pricing" class="status-badge" style="text-decoration: none;">💎 Pricing</a>
+        <a href="/credits" class="status-badge" style="text-decoration: none; background: #faf8ff;">🪙 Buy Credits</a>
         <a href="/usage" class="status-badge" style="text-decoration: none;">📊 <span id="hdrCreditsText">Usage</span></a>
+        <button id="btnHeaderNotifs" type="button" class="status-badge" style="cursor: pointer; background: #fff;" onclick="toggleNotificationsPopover()" title="Notifications">
+          🔔 <span id="hdrNotifCount">0</span>
+        </button>
+        <a href="/help" class="status-badge" style="text-decoration: none;">❓ Help</a>
         <a href="/api-docs" class="status-badge" style="text-decoration: none;">📘 API Limits</a>
         <button id="btnHeaderEnvSettings" type="button" class="status-badge" style="cursor: pointer; background: var(--surface-subtle);" onclick="openEnvSettingsModal('ai')" title="Configure .env API Keys, Gemini AI &amp; SMTP">
           ⚙️ .env Config (<span id="hdrGeminiStatusText">Checking...</span>)
@@ -1239,11 +1244,22 @@
     </div>
   </div>
 
+  <footer style="max-width:1380px;margin:24px auto 18px;padding:12px 16px;border-top:1px solid var(--border-light);display:flex;justify-content:center;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text-subtle);">
+    <a href="/terms" style="color:#6d28d9;text-decoration:none;font-weight:600;">Terms of Service</a>
+    <a href="/privacy" style="color:#6d28d9;text-decoration:none;font-weight:600;">Privacy Policy</a>
+    <a href="/refund" style="color:#6d28d9;text-decoration:none;font-weight:600;">Refund &amp; Cancellation</a>
+    <a href="/billing-policy" style="color:#6d28d9;text-decoration:none;font-weight:600;">Credits &amp; Billing Policy</a>
+    <a href="/cookies" style="color:#6d28d9;text-decoration:none;font-weight:600;">Cookies</a>
+    <a href="/acceptable-use" style="color:#6d28d9;text-decoration:none;font-weight:600;">Acceptable Use</a>
+    <a href="/help" style="color:#6d28d9;text-decoration:none;font-weight:600;">Support &amp; FAQ</a>
+  </footer>
+
   <!-- Production Modular JavaScript Application -->
-  <script src="/static/auth_client.js?v=1.0.0"></script>
+  <script src="/static/auth_client.js?v=1.1.0"></script>
   <script src="/static/app.js?v=3.2.4"></script>
   <script src="/static/email_outreach.js?v=1.0.0"></script>
   <script src="/static/env_settings.js?v=1.0.0"></script>
+  <script src="/static/product_enhancements.js?v=1.0.0"></script>
 </body>
 
 </html>

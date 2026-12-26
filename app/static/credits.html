@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dakini AI — Buy Credits</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css?v=3.3.0" />
+  <style>
+    .pkg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin-top: 16px; }
+    .pkg-card {
+      background: var(--surface-card);
+      border: 1.5px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      position: relative;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .pkg-card.recommended { border-color: #7c3aed; box-shadow: 0 4px 16px var(--violet-glow); }
+    .pkg-card.selected { border-color: #5b21b6; background: #faf8ff; }
+    .pkg-ribbon {
+      position: absolute; top: -10px; right: 14px;
+      background: linear-gradient(90deg, #7c3aed, #6366f1);
+      color: #fff; font-size: 11px; font-weight: 800;
+      padding: 3px 10px; border-radius: 999px;
+    }
+    .pkg-price { font-size: 28px; font-weight: 800; color: var(--text-black); font-family: var(--font-mono); }
+    .wallet-strip {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 12px; padding: 14px 18px;
+      background: #faf8ff; border: 1px solid var(--violet-border);
+      border-radius: var(--radius-md); margin-bottom: 16px;
+    }
+    .policy-footer {
+      margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--border-light);
+      text-align: center; font-size: 12px; color: var(--text-subtle);
+      display: flex; justify-content: center; gap: 14px; flex-wrap: wrap;
+    }
+    .policy-footer a { color: #6d28d9; text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <header class="top-bar">
+      <a href="/" class="brand-group" style="text-decoration: none;">
+        <div class="brand-icon">⚡</div>
+        <div>
+          <div class="brand-title">Dakini AI — <span>Buy Credits</span></div>
+          <div class="brand-subtitle">Pay-As-You-Go Lead Discovery Credit Packages</div>
+        </div>
+      </a>
+      <div class="top-meta">
+        <a href="/" class="status-badge" style="text-decoration: none;">🔍 Scraper</a>
+        <a href="/pricing" class="status-badge" style="text-decoration: none;">💎 Plans</a>
+        <a href="/usage" class="status-badge" style="text-decoration: none;">🪙 <span id="hdrCreditsText">Balance</span></a>
+        <a href="/help" class="status-badge" style="text-decoration: none;">❓ Help</a>
+        <a id="hdrLoginLink" href="/login" class="status-badge" style="text-decoration: none;">Log In</a>
+        <span id="hdrAccountNav" style="display: none; gap: 6px; align-items: center;">
+          <a href="/profile" class="status-badge" style="text-decoration: none;">👤 <span id="hdrUserName">Account</span></a>
+          <button id="btnHeaderLogout" type="button" class="status-badge" style="cursor: pointer; background: #fff;" onclick="dakiniLogout()">Logout</button>
+        </span>
+      </div>
+    </header>
+
+    <main>
+      <div class="wallet-strip">
+        <div>
+          <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Current Available Balance</div>
+          <div style="font-size: 20px; font-weight: 800; color: var(--text-black);">
+            <span id="walletBalanceNum">—</span> <span style="font-size: 13px; color: var(--text-muted); font-weight: 600;">wallet credits</span>
+            <span style="margin: 0 8px; color: var(--border-light);">|</span>
+            <span id="monthlyBalanceNum">—</span> <span style="font-size: 13px; color: var(--text-muted); font-weight: 600;">plan credits left</span>
+          </div>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <a href="/usage" class="btn-action-sm btn-violet-outline" style="text-decoration: none;">View Credit Ledger</a>
+          <a href="/billing-policy" class="btn-action-sm btn-violet-outline" style="text-decoration: none;">Billing Policy</a>
+        </div>
+      </div>
+
+      <div id="creditsNotice" class="status-banner" style="display: none; margin-bottom: 14px;"></div>
+
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 10px;">
+          <div>
+            <h1 style="font-size: 21px; font-weight: 800; color: var(--text-black);">Select a Credit Package</h1>
+            <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+              1 credit = 1 delivered qualified lead · Unused/failed search reservations refund automatically · Exports cost 0 credits.
+            </p>
+          </div>
+          <a href="/pricing" style="font-size: 12.5px; color: #6d28d9; font-weight: 700; text-decoration: none;">Compare monthly plans →</a>
+        </div>
+
+        <div id="packagesGrid" class="pkg-grid">
+          <div style="color: var(--text-subtle); font-size: 13px;">Loading credit packages...</div>
+        </div>
+
+        <div style="margin-top: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 14px; border-top: 1px solid var(--border-light);">
+          <div style="font-size: 12.5px; color: var(--text-muted);">
+            Selected: <strong id="selectedPkgSummary">None</strong>
+          </div>
+          <button id="btnProceedCheckout" type="button" class="btn-submit-scrape" style="width: auto; padding: 10px 22px;" disabled onclick="proceedToCheckout()">
+            Proceed to Checkout →
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="policy-footer">
+      <a href="/terms">Terms of Service</a>
+      <a href="/privacy">Privacy Policy</a>
+      <a href="/refund">Refund &amp; Cancellation</a>
+      <a href="/billing-policy">Credits &amp; Billing Policy</a>
+      <a href="/acceptable-use">Acceptable Use</a>
+      <a href="/help">Support &amp; FAQ</a>
+    </footer>
+  </div>
+
+  <script src="/static/auth_client.js?v=1.1.0"></script>
+  <script src="/static/credits.js?v=1.0.0"></script>
+</body>
+
+</html>

@@ -1,8 +1,10 @@
-"""Production-ready baseline legal policy HTML pages (/privacy, /terms, /refund, /cookies, /acceptable-use)."""
+"""Production-ready baseline legal policy HTML pages (/privacy, /terms, /refund, /billing-policy, /cookies, /acceptable-use)."""
 from __future__ import annotations
 
 import html
 import os
+
+POLICY_VERSION = "2026-12-26"
 
 
 def _operator_meta() -> dict[str, str]:
@@ -12,7 +14,8 @@ def _operator_meta() -> dict[str, str]:
         "gstin": os.getenv("COMPANY_GSTIN", "[GSTIN_PLACEHOLDER]"),
         "grievance_officer": os.getenv("GRIEVANCE_OFFICER_NAME", "[GRIEVANCE_OFFICER_PLACEHOLDER]"),
         "support_email": os.getenv("SUPPORT_EMAIL", "support@dakini-ai.com"),
-        "effective_date": os.getenv("LEGAL_EFFECTIVE_DATE", "2026-12-22"),
+        "effective_date": os.getenv("LEGAL_EFFECTIVE_DATE", "2026-12-26"),
+        "policy_version": POLICY_VERSION,
     }
 
 
@@ -49,6 +52,28 @@ _POLICIES: dict[str, tuple[str, str]] = {
         <h2>5. Limitation of Liability &amp; Governing Law</h2>
         <p>The platform is provided on an "as is" and "as available" basis. Public search results and AI outputs may contain inaccuracies and must be verified prior to reliance. Governing law: India ([JURISDICTION_CITY_PLACEHOLDER]).</p>
         <p class="note"><strong>Launch Placeholder:</strong> Complete legal review, jurisdiction city, registered address ({address}), and GSTIN ({gstin}) before commercial launch.</p>
+        """,
+    ),
+    "billing-policy": (
+        "Credits & Billing Policy",
+        """
+        <h2>1. Credit System &amp; Default Consumption Rules</h2>
+        <ul>
+          <li><strong>Geographical Scrape:</strong> 1 credit per delivered qualified lead (unused/failed reservations auto-refund).</li>
+          <li><strong>CDE 6-Stage Research Dossier:</strong> 5 credits flat per company across internal stages and retries.</li>
+          <li><strong>Client Finder Scan:</strong> 3 credits per scan.</li>
+          <li><strong>AI Email Draft:</strong> 1 credit per generated message.</li>
+          <li><strong>CSV / Excel Exports:</strong> 0 scraping credits (governed by daily export count cap; re-downloading past exports costs 0 extra credits).</li>
+        </ul>
+        <h2>2. Credit Deduction, Duplicate Protection &amp; Negative-Balance Guard</h2>
+        <p>All credit deductions are enforced atomically on the server. Frontend requests cannot modify credit balances, and balances cannot become negative. Leads previously unlocked by the same user are tracked in <code>user_unlocked_leads</code> to prevent duplicate unlock charges.</p>
+        <h2>3. Top-Ups, Checkout &amp; Payment Confirmation</h2>
+        <p>Credit packages on <code>/credits</code> and order summaries on <code>/checkout</code> display base pricing, configured GST breakdown ({gstin}), and total payable amount. <strong>No credits are granted when clicking Checkout alone</strong>; top-ups and paid plans activate strictly upon verified server-side payment confirmation.</p>
+        <h2>4. Credit Expiry, History &amp; Invoices</h2>
+        <p>Subscription credits reset monthly. Purchased wallet credit expiry: <strong>[TOPUP_CREDIT_EXPIRY_PLACEHOLDER]</strong>. Full transaction history appears under <code>/usage</code> and <code>/subscription</code>, with GST HTML/PDF invoice downloads when verified payments and GST details are configured.</p>
+        <h2>5. Failed &amp; Duplicate Transactions</h2>
+        <p>Failed or cancelled payments add zero credits. Duplicate webhook deliveries are ignored idempotently. Contact <strong>{support_email}</strong> for billing inquiries.</p>
+        <p class="note"><strong>Legal Review Required:</strong> Final commercial package pricing, GST-inclusive/exclusive display, and top-up credit expiry terms must be approved prior to launch. Policy version: {policy_version}.</p>
         """,
     ),
     "refund": (
@@ -110,6 +135,7 @@ def render_legal_page(slug: str) -> str:
         ("privacy", "Privacy"),
         ("terms", "Terms"),
         ("refund", "Refunds"),
+        ("billing-policy", "Credits & Billing"),
         ("cookies", "Cookies"),
         ("acceptable-use", "Acceptable Use"),
     ]
@@ -181,7 +207,7 @@ def render_legal_page(slug: str) -> str:
       <div class="meta">Operator: {meta['company']} · Effective Date: {meta['effective_date']} · Contact: {meta['support_email']}</div>
       {body_html}
     </main>
-    <footer>© {meta['company']} · GSTIN: {meta['gstin']} · <a href="/pricing">Pricing</a> · <a href="/api-docs">API Limits</a></footer>
+    <footer>© {meta['company']} · GSTIN: {meta['gstin']} · <a href="/pricing">Pricing</a> · <a href="/credits">Buy Credits</a> · <a href="/help">Help &amp; FAQ</a> · <a href="/api-docs">API Limits</a></footer>
   </div>
 </body>
 </html>

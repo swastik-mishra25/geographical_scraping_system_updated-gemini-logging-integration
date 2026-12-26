@@ -48,10 +48,18 @@
 
   async function loadUsage() {
     try {
-      const [uRes, lRes] = await Promise.all([
+      const [uRes, lRes, wRes] = await Promise.all([
         fetch("/api/usage", { credentials: "same-origin" }),
         fetch("/api/usage/ledger?limit=30", { credentials: "same-origin" }),
+        fetch("/api/wallet", { credentials: "same-origin" }),
       ]);
+      if (wRes.ok) {
+        const w = await wRes.json();
+        const wb = document.getElementById("walletBalText");
+        const wp = document.getElementById("walletPurchText");
+        if (wb) wb.textContent = Number(w.balance_credits || 0).toLocaleString();
+        if (wp) wp.textContent = Number(w.lifetime_purchased || 0).toLocaleString();
+      }
       if (!uRes.ok) return;
       const u = await uRes.json();
 
@@ -154,6 +162,29 @@
       txBody.innerHTML = txs.length
         ? txs.map(t => `<tr><td style="font-family:var(--font-mono);">${esc(fmtDate(t.created_at).slice(0, 10))}</td><td>${esc(t.plan_id)}</td><td>${esc(t.provider)}</td><td><span class="outreach-badge ${t.status === "verified" ? "ok" : "warn"}">${esc(t.status)}</span></td></tr>`).join("")
         : '<tr><td colspan="4" style="text-align:center;color:var(--text-subtle);">No payment transactions.</td></tr>';
+
+      const invBody = document.getElementById("subInvoicesBody");
+      if (invBody) {
+        try {
+          const iRes = await fetch("/api/invoices", { credentials: "same-origin" });
+          const iData = iRes.ok ? await iRes.json() : { invoices: [] };
+          const invs = iData.invoices || [];
+          invBody.innerHTML = invs.length
+            ? invs.map(i => `<tr>
+                <td style="font-family:var(--font-mono);">${esc(i.invoice_number)}</td>
+                <td>${esc(fmtDate(i.issued_at || i.created_at).slice(0, 10))}</td>
+                <td style="font-family:var(--font-mono);">${esc(i.currency || "INR")} ${Number(i.total_amount || 0).toFixed(2)}</td>
+                <td><span class="outreach-badge ok">${esc(i.status || "issued")}</span></td>
+                <td>
+                  <a href="/api/invoices/${encodeURIComponent(i.invoice_id)}/download" target="_blank" style="color:#6d28d9;font-weight:700;margin-right:8px;">HTML</a>
+                  <a href="/api/invoices/${encodeURIComponent(i.invoice_id)}/pdf" target="_blank" style="color:#6d28d9;font-weight:700;">PDF</a>
+                </td>
+              </tr>`).join("")
+            : '<tr><td colspan="5" style="text-align:center;color:var(--text-subtle);">No GST invoices issued yet.</td></tr>';
+        } catch {
+          invBody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-subtle);">Unable to load invoices.</td></tr>';
+        }
+      }
     } catch (err) {
       showBanner(`Error loading subscription: ${err.message}`, "error");
     }
@@ -226,13 +257,119 @@
               <td><span class="outreach-badge ${r.execution_status === "completed" ? "ok" : "violet"}">${esc(r.execution_status)}</span></td>
               <td>${r.businesses_validated || 0}</td>
               <td style="font-family:var(--font-mono);">${esc(fmtDate(r.started_at))}</td>
+              <td>${r.execution_status === "failed" || r.execution_status === "partial"
+                ? `<button type="button" class="btn-action-sm btn-violet-outline" style="padding:2px 8px;font-size:11px;" onclick="retryRun('${esc(r.run_id)}')">↻ Retry</button>`
+                : "—"}</td>
             </tr>`).join("")
-          : '<tr><td colspan="6" style="text-align:center;color:var(--text-subtle);">No scraping runs yet.</td></tr>';
+          : '<tr><td colspan="7" style="text-align:center;color:var(--text-subtle);">No scraping runs yet.</td></tr>';
       }
+      await Promise.all([loadSavedLists(), loadExportHistory(), loadDisputes(), loadApiKeys()]);
     } catch (err) {
       showBanner(`Error loading profile: ${err.message}`, "error");
     }
   }
+
+  window.retryRun = async function (runId) {
+    try {
+      const res = await fetch(`/api/runs/${encodeURIComponent(runId)}/resume`, { method: "POST", credentials: "same-origin" });
+      const data = await res.json();
+      if (!res.ok) throw new Error((data.detail && (data.detail.message || data.detail)) || `HTTP ${res.status}`);
+      showBanner(`Run ${runId} retried successfully.`, "success");
+      loadProfileAndHistory();
+    } catch (err) {
+      showBanner(`Retry failed: ${err.message}`, "error");
+    }
+  };
+
+  async function loadSavedLists() {
+    const body = document.getElementById("acctSavedListsBody");
+    if (!body) return;
+    const res = await fetch("/api/lists", { credentials: "same-origin" });
+    if (!res.ok) return;
+    const d = await res.json();
+    const lists = d.lists || [];
+    body.innerHTML = lists.length
+      ? lists.map(l => `<tr><td><strong>${esc(l.name)}</strong></td><td>${l.item_count || 0}</td><td><button type="button" class="btn-action-sm btn-violet-outline" style="padding:2px 8px;font-size:11px;color:#dc2626;" onclick="deleteAcctList('${esc(l.list_id)}')">Delete</button></td></tr>`).join("")
+      : '<tr><td colspan="3" style="text-align:center;color:var(--text-subtle);">No saved lists yet.</td></tr>';
+  }
+
+  window.createAcctList = async function () {
+    const input = document.getElementById("acctNewListName");
+    const name = (input?.value || "").trim();
+    if (!name) return;
+    const res = await fetch("/api/lists", {
+      method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+      body: JSON.stringify({ name }),
+    });
+    if (res.ok) { input.value = ""; loadSavedLists(); showBanner("Saved list created.", "success"); }
+  };
+
+  window.deleteAcctList = async function (listId) {
+    if (!confirm("Delete this saved list?")) return;
+    await fetch(`/api/lists/${encodeURIComponent(listId)}`, { method: "DELETE", credentials: "same-origin" });
+    loadSavedLists();
+  };
+
+  async function loadExportHistory() {
+    const body = document.getElementById("acctExportsBody");
+    if (!body) return;
+    const res = await fetch("/api/exports/history?limit=30", { credentials: "same-origin" });
+    if (!res.ok) return;
+    const d = await res.json();
+    const exps = d.exports || [];
+    body.innerHTML = exps.length
+      ? exps.map(e => `<tr><td>${esc(fmtDate(e.created_at).slice(0, 10))}</td><td>${esc(e.export_type)}</td><td>${esc(e.city || "All")}</td><td>${e.row_count || 0}</td><td><a href="${esc(e.download_url)}" style="color:#6d28d9;font-weight:700;">Re-download</a></td></tr>`).join("")
+      : '<tr><td colspan="5" style="text-align:center;color:var(--text-subtle);">No exports recorded yet.</td></tr>';
+  }
+
+  async function loadDisputes() {
+    const body = document.getElementById("acctDisputesBody");
+    if (!body) return;
+    const res = await fetch("/api/disputes", { credentials: "same-origin" });
+    if (!res.ok) return;
+    const d = await res.json();
+    const rows = d.disputes || [];
+    body.innerHTML = rows.length
+      ? rows.map(r => `<tr><td>${esc(fmtDate(r.created_at).slice(0, 10))}</td><td style="font-family:var(--font-mono);">${esc(r.company_id)}</td><td>${esc(r.field_type)}</td><td><span class="outreach-badge ${r.status === "approved_refund" ? "ok" : "warn"}">${esc(r.status)}</span></td><td>${r.refund_credits || 0}</td></tr>`).join("")
+      : '<tr><td colspan="5" style="text-align:center;color:var(--text-subtle);">No reported leads.</td></tr>';
+  }
+
+  async function loadApiKeys() {
+    const body = document.getElementById("acctApiKeysBody");
+    if (!body) return;
+    const res = await fetch("/api/auth/api-keys", { credentials: "same-origin" });
+    if (!res.ok) return;
+    const d = await res.json();
+    const keys = d.api_keys || [];
+    body.innerHTML = keys.length
+      ? keys.map(k => `<tr><td>${esc(k.name)}</td><td style="font-family:var(--font-mono);">${esc(k.key_prefix)}...</td><td><span class="outreach-badge ${k.is_active ? "ok" : "warn"}">${k.is_active ? "active" : "revoked"}</span></td><td>${k.is_active ? `<button type="button" class="btn-action-sm btn-violet-outline" style="padding:2px 8px;font-size:11px;color:#dc2626;" onclick="revokeAcctKey('${esc(k.key_id)}')">Revoke</button>` : "—"}</td></tr>`).join("")
+      : '<tr><td colspan="4" style="text-align:center;color:var(--text-subtle);">No API keys generated.</td></tr>';
+  }
+
+  window.createAcctApiKey = async function () {
+    const input = document.getElementById("acctNewKeyName");
+    const name = (input?.value || "").trim() || "Workspace Key";
+    const res = await fetch("/api/auth/api-keys", {
+      method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+      body: JSON.stringify({ name }),
+    });
+    if (res.ok) {
+      const d = await res.json();
+      if (input) input.value = "";
+      const box = document.getElementById("acctNewKeyReveal");
+      if (box) {
+        box.style.display = "block";
+        box.textContent = `Copy now (shown once): ${d.api_key}`;
+      }
+      loadApiKeys();
+    }
+  };
+
+  window.revokeAcctKey = async function (keyId) {
+    if (!confirm("Revoke this API key?")) return;
+    await fetch(`/api/auth/api-keys/${encodeURIComponent(keyId)}`, { method: "DELETE", credentials: "same-origin" });
+    loadApiKeys();
+  };
 
   window.resendEmailVerify = async function () {
     try {

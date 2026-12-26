@@ -206,10 +206,14 @@
           <label class="checkbox-wrap" style="align-items: flex-start;">
             <input id="signupTerms" type="checkbox" style="margin-top: 3px;" required />
             <span class="checkbox-text" style="font-size: 12px;">
-              I agree to the Terms and Conditions and acceptable use policies for public-web business discovery.
+              I agree to the <a href="/terms" target="_blank" style="color:#6d28d9;font-weight:700;">Terms of Service</a>, <a href="/privacy" target="_blank" style="color:#6d28d9;font-weight:700;">Privacy Policy</a>, and <a href="/acceptable-use" target="_blank" style="color:#6d28d9;font-weight:700;">Acceptable Use Policy</a>.
             </span>
           </label>
           <button id="btnSignupSubmit" type="submit" class="btn-submit-scrape">Create Free Account</button>
+          <div style="text-align:center;font-size:11.5px;color:var(--text-subtle);margin:2px 0;">or</div>
+          <a href="/api/auth/oauth/google" class="btn-action-sm btn-violet-outline" style="width:100%;justify-content:center;padding:9px;text-decoration:none;">
+            Continue with Google (when configured)
+          </a>
         </form>
 
         <!-- Forgot Password Form -->
@@ -257,8 +261,13 @@
       </div>
 
       <div class="auth-footer-links">
-        <a href="/pricing" class="auth-link">View Plans &amp; Pricing</a>
-        <a href="/api-docs" class="auth-link">API Limits &amp; Docs</a>
+        <a href="/pricing" class="auth-link">Pricing</a>
+        <a href="/credits" class="auth-link">Buy Credits</a>
+        <a href="/terms" class="auth-link">Terms</a>
+        <a href="/privacy" class="auth-link">Privacy</a>
+        <a href="/refund" class="auth-link">Refunds</a>
+        <a href="/billing-policy" class="auth-link">Billing Policy</a>
+        <a href="/help" class="auth-link">Help &amp; FAQ</a>
       </div>
     </main>
   </div>

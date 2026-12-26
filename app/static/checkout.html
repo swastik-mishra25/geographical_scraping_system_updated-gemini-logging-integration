@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dakini AI — Checkout &amp; Order Summary</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css?v=3.3.0" />
+  <style>
+    .checkout-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; }
+    @media (max-width: 820px) { .checkout-grid { grid-template-columns: 1fr; } }
+    .sum-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border-light); font-size: 13.5px; }
+    .sum-row.total { border-bottom: none; font-size: 17px; font-weight: 800; color: var(--text-black); padding-top: 12px; }
+    .policy-footer {
+      margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--border-light);
+      text-align: center; font-size: 12px; color: var(--text-subtle);
+      display: flex; justify-content: center; gap: 14px; flex-wrap: wrap;
+    }
+    .policy-footer a { color: #6d28d9; text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <header class="top-bar">
+      <a href="/" class="brand-group" style="text-decoration: none;">
+        <div class="brand-icon">⚡</div>
+        <div>
+          <div class="brand-title">Dakini AI — <span>Checkout</span></div>
+          <div class="brand-subtitle">Credit Package Order Summary</div>
+        </div>
+      </a>
+      <div class="top-meta">
+        <a href="/credits" class="status-badge" style="text-decoration: none;">← Back to Credit Packages</a>
+        <a href="/usage" class="status-badge" style="text-decoration: none;">🪙 <span id="hdrCreditsText">Balance</span></a>
+      </div>
+    </header>
+
+    <main>
+      <div id="checkoutBanner" class="status-banner" style="display: none; margin-bottom: 14px;"></div>
+
+      <div class="checkout-grid">
+        <div class="card">
+          <h1 style="font-size: 20px; font-weight: 800; margin-bottom: 12px;">Account &amp; Billing Details</h1>
+          <div class="form-group" style="margin-bottom: 12px;">
+            <label class="form-label" for="coName">Customer Name</label>
+            <input id="coName" class="form-input" readonly />
+          </div>
+          <div class="form-group" style="margin-bottom: 12px;">
+            <label class="form-label" for="coEmail">Account Email</label>
+            <input id="coEmail" class="form-input" readonly />
+          </div>
+          <div class="form-group" style="margin-bottom: 12px;">
+            <label class="form-label" for="coState">Billing State (for GST calculation)</label>
+            <input id="coState" class="form-input" placeholder="e.g. Karnataka, Maharashtra, Odisha" />
+            <div style="font-size: 11.5px; color: var(--text-subtle); margin-top: 4px;">
+              Update state and click <strong>Recalculate Tax</strong> to see CGST/SGST vs. IGST breakdown.
+            </div>
+          </div>
+          <button type="button" class="btn-action-sm btn-violet-outline" onclick="loadSummary()">Recalculate Tax</button>
+
+          <div style="margin-top: 18px; padding: 12px 14px; background: #fffbeb; border: 1px solid #fcd34d; border-radius: var(--radius-sm); font-size: 12.5px; color: #78350f;">
+            <strong>Payment Integration Notice:</strong> Live payment processing is <strong>not connected</strong> on this checkout page yet. Clicking <em>Confirm Order Details</em> will <strong>not</strong> charge your card, simulate payment success, or add credits to your wallet. Credits are granted strictly after verified server-side payment confirmation.
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 style="font-size: 18px; font-weight: 800; margin-bottom: 12px;">Order Summary</h2>
+          <div class="sum-row"><span>Selected Package</span><strong id="sumPkgName">—</strong></div>
+          <div class="sum-row"><span>Credit Quantity</span><strong id="sumCredits">—</strong></div>
+          <div class="sum-row"><span>Current Wallet Balance</span><span id="sumWalletBal">—</span></div>
+          <div class="sum-row"><span>Base Package Price</span><span id="sumBase" style="font-family: var(--font-mono);">—</span></div>
+          <div class="sum-row"><span id="sumTaxLabel">GST (configured rate)</span><span id="sumTax" style="font-family: var(--font-mono);">—</span></div>
+          <div class="sum-row" id="sumSplitRow" style="font-size: 12px; color: var(--text-muted);"><span>Tax Breakdown</span><span id="sumSplit">—</span></div>
+          <div class="sum-row total"><span>Total Payable</span><span id="sumTotal" style="font-family: var(--font-mono); color: #5b21b6;">—</span></div>
+
+          <button id="btnConfirmCheckout" type="button" class="btn-submit-scrape" style="width: 100%; margin-top: 16px;" onclick="handleConfirmNotice()">
+            Confirm Order Details (Payment Pending)
+          </button>
+          <a href="/credits" class="btn-action-sm btn-violet-outline" style="width: 100%; text-align: center; justify-content: center; margin-top: 8px; text-decoration: none;">
+            ← Choose a Different Package
+          </a>
+          <p style="font-size: 11.5px; color: var(--text-subtle); margin-top: 12px; text-align: center;">
+            By proceeding, you acknowledge our <a href="/billing-policy" style="color: #6d28d9;">Credits &amp; Billing Policy</a> and <a href="/refund" style="color: #6d28d9;">Refund Policy</a>.
+          </p>
+        </div>
+      </div>
+    </main>
+
+    <footer class="policy-footer">
+      <a href="/terms">Terms of Service</a>
+      <a href="/privacy">Privacy Policy</a>
+      <a href="/refund">Refund &amp; Cancellation</a>
+      <a href="/billing-policy">Credits &amp; Billing Policy</a>
+      <a href="/help">Support &amp; FAQ</a>
+    </footer>
+  </div>
+
+  <script src="/static/auth_client.js?v=1.1.0"></script>
+  <script src="/static/checkout.js?v=1.0.0"></script>
+</body>
+
+</html>

@@ -334,6 +334,11 @@ def build_auth_router() -> APIRouter:
             except AuthError as exc:
                 raise _auth_error_to_http(exc) from exc
             user = result["user"]
+            try:
+                from app.services.product_features import record_policy_consent
+                record_policy_consent(user["user_id"], db_path=_db_path())
+            except Exception:
+                pass
             session = result.get("session")
             if session:
                 _set_session_cookie(response, session["access_token"], session["max_age_seconds"])
@@ -365,6 +370,11 @@ def build_auth_router() -> APIRouter:
             raise _auth_error_to_http(exc) from exc
 
         user = result["user"]
+        try:
+            from app.services.product_features import record_policy_consent
+            record_policy_consent(user["user_id"], db_path=_db_path())
+        except Exception:
+            pass
         session = None
         cfg = get_auth_config()
         if not cfg["require_email_verification"]:
